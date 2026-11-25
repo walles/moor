@@ -533,6 +533,35 @@ func TestMouseWheelStartsFollowing(t *testing.T) {
 	screen.waitForTopRow(t, "new91")
 }
 
+// Scrolling left with the mouse wheel is easy to overshoot, so doing that at
+// the left edge shouldn't bring in line numbers. The left arrow key still
+// should though.
+func TestMouseWheelLeftDoesNotShowLineNumbers(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "lines.txt")
+	assert.NilError(t, os.WriteFile(file, []byte(linesForTesting("old", 100)), 0o600))
+
+	r, err := reader.NewFromFilename(file, formatters.TTY16m, reader.ReaderOptions{Style: colorlessChromaStyle})
+	assert.NilError(t, err)
+	assert.NilError(t, r.Wait())
+
+	pager := NewPager(r)
+	pager.ShowLineNumbers = false
+	pager.searchHistory = &SearchHistory{} // No file backing, keep this test disk-free
+	screen := newPagingLoopScreen(40, 10)
+	pagingDone := startPagingInBackground(t, pager, screen)
+	screen.waitForTopRow(t, "old0")
+
+	handEvent(t, screen, pagingDone, twin.EventMouse{Buttons: twin.MouseWheelLeft})
+
+	// Events are handled in order, so once this shows, the wheel event has
+	// been handled too
+	handEvent(t, screen, pagingDone, twin.EventKeyCode{KeyCode: twin.KeyDown})
+	screen.waitForTopRow(t, "old1")
+
+	handEvent(t, screen, pagingDone, twin.EventKeyCode{KeyCode: twin.KeyLeft})
+	screen.waitForTopRow(t, "  2 old1")
+}
+
 // Searching reads the whole file, so that hits far down can be found. Scrolling
 // with the mouse wheel while typing the search term shouldn't stop that.
 func TestMouseWheelWhileSearchingKeepsReading(t *testing.T) {
