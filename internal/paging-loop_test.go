@@ -562,6 +562,30 @@ func TestMouseWheelLeftDoesNotShowLineNumbers(t *testing.T) {
 	screen.waitForTopRow(t, "  2 old1")
 }
 
+// For users who want line numbers, the mouse wheel should be able to bring
+// them back after scrolling them out of view.
+func TestMouseWheelLeftRestoresLineNumbers(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "lines.txt")
+	assert.NilError(t, os.WriteFile(file, []byte(linesForTesting("old", 100)), 0o600))
+
+	r, err := reader.NewFromFilename(file, formatters.TTY16m, reader.ReaderOptions{Style: colorlessChromaStyle})
+	assert.NilError(t, err)
+	assert.NilError(t, r.Wait())
+
+	pager := NewPager(r)
+	pager.ShowLineNumbers = true
+	pager.searchHistory = &SearchHistory{} // No file backing, keep this test disk-free
+	screen := newPagingLoopScreen(40, 10)
+	pagingDone := startPagingInBackground(t, pager, screen)
+	screen.waitForTopRow(t, "  1 old0")
+
+	handEvent(t, screen, pagingDone, twin.EventMouse{Buttons: twin.MouseWheelRight})
+	screen.waitForTopRow(t, "old0")
+
+	handEvent(t, screen, pagingDone, twin.EventMouse{Buttons: twin.MouseWheelLeft})
+	screen.waitForTopRow(t, "  1 old0")
+}
+
 // Searching reads the whole file, so that hits far down can be found. Scrolling
 // with the mouse wheel while typing the search term shouldn't stop that.
 func TestMouseWheelWhileSearchingKeepsReading(t *testing.T) {
