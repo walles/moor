@@ -586,6 +586,40 @@ func TestMouseWheelLeftRestoresLineNumbers(t *testing.T) {
 	screen.waitForTopRow(t, "  1 old0")
 }
 
+// Trackpads send lots of wheel events, so each one should move just one column
+func TestMouseWheelRightScrollsOneColumn(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "long.txt")
+	assert.NilError(t, os.WriteFile(file, []byte(strings.Repeat("0123456789", 10)+"\n"), 0o600))
+
+	r, err := reader.NewFromFilename(file, formatters.TTY16m, reader.ReaderOptions{Style: colorlessChromaStyle})
+	assert.NilError(t, err)
+	assert.NilError(t, r.Wait())
+
+	pager := NewPager(r)
+	pager.ShowLineNumbers = false
+	pager.searchHistory = &SearchHistory{} // No file backing, keep this test disk-free
+	screen := newPagingLoopScreen(40, 10)
+	pagingDone := startPagingInBackground(t, pager, screen)
+
+	var rows []string
+	waitUntil(t, func() bool {
+		rows = screen.shownRows()
+		return len(rows) > 0 && strings.HasPrefix(rows[0], "0123")
+	}, func() string {
+		return fmt.Sprintf("the long line, last frame:\n%s", strings.Join(rows, "\n"))
+	})
+
+	handEvent(t, screen, pagingDone, twin.EventMouse{Buttons: twin.MouseWheelRight})
+
+	// One column in, with the first column showing the scroll-left hint
+	waitUntil(t, func() bool {
+		rows = screen.shownRows()
+		return len(rows) > 0 && strings.HasPrefix(rows[0], "<234")
+	}, func() string {
+		return fmt.Sprintf("one column scrolled, last frame:\n%s", strings.Join(rows, "\n"))
+	})
+}
+
 // Searching reads the whole file, so that hits far down can be found. Scrolling
 // with the mouse wheel while typing the search term shouldn't stop that.
 func TestMouseWheelWhileSearchingKeepsReading(t *testing.T) {
