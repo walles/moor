@@ -982,10 +982,13 @@ func (p *Pager) StartPaging(screen twin.Screen, chromaStyle *chroma.Style, chrom
 				}
 
 			case twin.MouseWheelLeft:
-				// Wheels and trackpads easily overshoot, so don't bring in
-				// line numbers at the left edge. The left arrow key does that.
+				// Wheels and trackpads easily overshoot, so at the left edge
+				// only bring back line numbers if the user wants them. The
+				// left arrow key brings them in regardless.
 				if p.leftColumnZeroBased > 0 {
 					p.moveRight(-p.SideScrollAmount)
+				} else {
+					p.showLineNumbers = p.ShowLineNumbers
 				}
 
 			case twin.MouseWheelRight:
