@@ -986,13 +986,15 @@ func (p *Pager) StartPaging(screen twin.Screen, chromaStyle *chroma.Style, chrom
 				// only bring back line numbers if the user wants them. The
 				// left arrow key brings them in regardless.
 				if p.leftColumnZeroBased > 0 {
-					p.moveRight(-p.SideScrollAmount)
+					// Trackpads send lots of events, one column each is enough
+					p.moveRight(-1)
 				} else {
 					p.showLineNumbers = p.ShowLineNumbers
 				}
 
 			case twin.MouseWheelRight:
-				p.moveRight(p.SideScrollAmount)
+				// See MouseWheelLeft
+				p.moveRight(1)
 
 			default:
 				log.Warnf("Unhandled mouse buttons: %d", event.Buttons)
