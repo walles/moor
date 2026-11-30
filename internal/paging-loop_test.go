@@ -533,6 +533,93 @@ func TestMouseWheelStartsFollowing(t *testing.T) {
 	screen.waitForTopRow(t, "new91")
 }
 
+// Scrolling left with the mouse wheel is easy to overshoot, so doing that at
+// the left edge shouldn't bring in line numbers. The left arrow key still
+// should though.
+func TestMouseWheelLeftDoesNotShowLineNumbers(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "lines.txt")
+	assert.NilError(t, os.WriteFile(file, []byte(linesForTesting("old", 100)), 0o600))
+
+	r, err := reader.NewFromFilename(file, formatters.TTY16m, reader.ReaderOptions{Style: colorlessChromaStyle})
+	assert.NilError(t, err)
+	assert.NilError(t, r.Wait())
+
+	pager := NewPager(r)
+	pager.ShowLineNumbers = false
+	pager.searchHistory = &SearchHistory{} // No file backing, keep this test disk-free
+	screen := newPagingLoopScreen(40, 10)
+	pagingDone := startPagingInBackground(t, pager, screen)
+	screen.waitForTopRow(t, "old0")
+
+	handEvent(t, screen, pagingDone, twin.EventMouse{Buttons: twin.MouseWheelLeft})
+
+	// Events are handled in order, so once this shows, the wheel event has
+	// been handled too
+	handEvent(t, screen, pagingDone, twin.EventKeyCode{KeyCode: twin.KeyDown})
+	screen.waitForTopRow(t, "old1")
+
+	handEvent(t, screen, pagingDone, twin.EventKeyCode{KeyCode: twin.KeyLeft})
+	screen.waitForTopRow(t, "  2 old1")
+}
+
+// For users who want line numbers, the mouse wheel should be able to bring
+// them back after scrolling them out of view.
+func TestMouseWheelLeftRestoresLineNumbers(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "lines.txt")
+	assert.NilError(t, os.WriteFile(file, []byte(linesForTesting("old", 100)), 0o600))
+
+	r, err := reader.NewFromFilename(file, formatters.TTY16m, reader.ReaderOptions{Style: colorlessChromaStyle})
+	assert.NilError(t, err)
+	assert.NilError(t, r.Wait())
+
+	pager := NewPager(r)
+	pager.ShowLineNumbers = true
+	pager.searchHistory = &SearchHistory{} // No file backing, keep this test disk-free
+	screen := newPagingLoopScreen(40, 10)
+	pagingDone := startPagingInBackground(t, pager, screen)
+	screen.waitForTopRow(t, "  1 old0")
+
+	handEvent(t, screen, pagingDone, twin.EventMouse{Buttons: twin.MouseWheelRight})
+	screen.waitForTopRow(t, "old0")
+
+	handEvent(t, screen, pagingDone, twin.EventMouse{Buttons: twin.MouseWheelLeft})
+	screen.waitForTopRow(t, "  1 old0")
+}
+
+// Trackpads send lots of wheel events, so each one should move just one column
+func TestMouseWheelRightScrollsOneColumn(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "long.txt")
+	assert.NilError(t, os.WriteFile(file, []byte(strings.Repeat("0123456789", 10)+"\n"), 0o600))
+
+	r, err := reader.NewFromFilename(file, formatters.TTY16m, reader.ReaderOptions{Style: colorlessChromaStyle})
+	assert.NilError(t, err)
+	assert.NilError(t, r.Wait())
+
+	pager := NewPager(r)
+	pager.ShowLineNumbers = false
+	pager.searchHistory = &SearchHistory{} // No file backing, keep this test disk-free
+	screen := newPagingLoopScreen(40, 10)
+	pagingDone := startPagingInBackground(t, pager, screen)
+
+	var rows []string
+	waitUntil(t, func() bool {
+		rows = screen.shownRows()
+		return len(rows) > 0 && strings.HasPrefix(rows[0], "0123")
+	}, func() string {
+		return fmt.Sprintf("the long line, last frame:\n%s", strings.Join(rows, "\n"))
+	})
+
+	handEvent(t, screen, pagingDone, twin.EventMouse{Buttons: twin.MouseWheelRight})
+
+	// One column in, with the first column showing the scroll-left hint
+	waitUntil(t, func() bool {
+		rows = screen.shownRows()
+		return len(rows) > 0 && strings.HasPrefix(rows[0], "<234")
+	}, func() string {
+		return fmt.Sprintf("one column scrolled, last frame:\n%s", strings.Join(rows, "\n"))
+	})
+}
+
 // Searching reads the whole file, so that hits far down can be found. Scrolling
 // with the mouse wheel while typing the search term shouldn't stop that.
 func TestMouseWheelWhileSearchingKeepsReading(t *testing.T) {
