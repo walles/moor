@@ -353,7 +353,7 @@ func manPageBoldUnderline() twin.Style {
 
 // Man pages from groff with SGR output, the Linux default, come with SGR bold
 // and underline. Give those the same styles as backspace encoded bold and
-// underline. Anything else, like a color or a hyperlink, is left alone.
+// underline. Hyperlinks are kept. Anything else, like a color, is left alone.
 func manPageStyleFromSgr(style twin.Style, plainTextStyle twin.Style) twin.Style {
 	if !isSgrBoldOrUnderline(style, plainTextStyle) {
 		return style
@@ -363,19 +363,20 @@ func manPageStyleFromSgr(style twin.Style, plainTextStyle twin.Style) twin.Style
 	underline := style.HasAttr(twin.AttrUnderline)
 	switch {
 	case bold && underline:
-		return manPageBoldUnderline()
+		return manPageBoldUnderline().WithHyperlink(style.HyperlinkURL())
 	case bold:
-		return ManPageBold
+		return ManPageBold.WithHyperlink(style.HyperlinkURL())
 	case underline:
-		return ManPageUnderline
+		return ManPageUnderline.WithHyperlink(style.HyperlinkURL())
 	default:
 		return style
 	}
 }
 
-// True if style is plain text with nothing but bold and / or underline added
+// True if style is plain text with nothing but bold and / or underline, and
+// maybe a hyperlink, added
 func isSgrBoldOrUnderline(style twin.Style, plainTextStyle twin.Style) bool {
-	base := style.WithoutAttr(twin.AttrBold).WithoutAttr(twin.AttrUnderline)
+	base := style.WithHyperlink(nil).WithoutAttr(twin.AttrBold).WithoutAttr(twin.AttrUnderline)
 	return base == plainTextStyle || base == twin.StyleDefault
 }
 

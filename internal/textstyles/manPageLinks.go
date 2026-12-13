@@ -12,8 +12,8 @@ import (
 // optionally letters, as in "openssl(1SSL)". groff may make the name or the
 // section bold or underlined, or neither, so this goes by the text only.
 //
-// Cross-references with any other styling, like a color or a hyperlink, are
-// left alone.
+// Hyperlinks are kept. Cross-references with any other styling, like a color,
+// are left alone.
 func styleManPageCrossReferences(cells []CellWithMetadata, plainText twin.Style) {
 	if ManPageLink == nil {
 		return
@@ -46,7 +46,7 @@ func styleManPageCrossReferences(cells []CellWithMetadata, plainText twin.Style)
 		}
 
 		for j := start; j < end; j++ {
-			cells[j].Style = *ManPageLink
+			cells[j].Style = ManPageLink.WithHyperlink(cells[j].Style.HyperlinkURL())
 		}
 	}
 }
@@ -119,9 +119,10 @@ func isAsciiLetter(char rune) bool {
 	return (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z')
 }
 
-// True if style is how man page text without colors or hyperlinks looks: plain,
-// bold, underlined or both
+// True if style is how man page text without colors looks: plain, bold,
+// underlined or both, maybe hyperlinked
 func isManPageTextStyle(style twin.Style, plainText twin.Style) bool {
+	style = style.WithHyperlink(nil)
 	return style == plainText ||
 		style == ManPageBold ||
 		style == ManPageUnderline ||
