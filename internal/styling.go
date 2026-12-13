@@ -45,21 +45,12 @@ func defaultUiStyles() uiStyles {
 
 var theme = defaultUiStyles()
 
-// setStyle sets updateMe from the envVarName environment variable if that is
-// set, otherwise from fallback. If neither is usable, updateMe is left as is.
-//
-// name is a human readable name of the style, used for logging.
-func setStyle(name string, updateMe *twin.Style, envVarName string, fallback *twin.Style) {
+// lessTermcapStyle returns the style from the envVarName environment variable,
+// or nil if that is unset or invalid.
+func lessTermcapStyle(envVarName string) *twin.Style {
 	envValue := os.Getenv(envVarName)
 	if envValue == "" {
-		if fallback == nil {
-			log.Trace(name, " style left at default: ", *updateMe)
-			return
-		}
-
-		*updateMe = *fallback
-		log.Trace(name, " style set from Chroma: ", *updateMe)
-		return
+		return nil
 	}
 
 	style, err := TermcapToStyle(envValue)
@@ -68,14 +59,32 @@ func setStyle(name string, updateMe *twin.Style, envVarName string, fallback *tw
 			"Ignoring invalid ", envVarName,
 			": ", strings.ReplaceAll(envValue, "\x1b", "ESC"),
 			": ", err,
-			", keeping ", name,
-			" style: ", *updateMe,
 		)
+		return nil
+	}
+
+	return &style
+}
+
+// setStyle sets updateMe from envStyle if that is set, otherwise from
+// fallback. If neither is set, updateMe is left as is.
+//
+// name is a human readable name of the style, and envVarName the environment
+// variable envStyle came from. Both are used for logging.
+func setStyle(name string, updateMe *twin.Style, envVarName string, envStyle *twin.Style, fallback *twin.Style) {
+	if envStyle != nil {
+		*updateMe = *envStyle
+		log.Trace(name, " style set from ", envVarName, ": ", *updateMe)
 		return
 	}
 
-	*updateMe = style
-	log.Trace(name, " style set from ", envVarName, ": ", *updateMe)
+	if fallback == nil {
+		log.Trace(name, " style left at default: ", *updateMe)
+		return
+	}
+
+	*updateMe = *fallback
+	log.Trace(name, " style set from Chroma: ", *updateMe)
 }
 
 // With exact set, only return a style if the Chroma formatter has an explicit
@@ -153,39 +162,54 @@ func manPageStyleFromChroma(
 func consumeLessTermcapEnvs(terminalBackground *twin.Color, chromaStyle *chroma.Style, chromaFormatter chroma.Formatter) {
 	// Requested here: https://github.com/walles/moor/issues/14
 
+	md := lessTermcapStyle("LESS_TERMCAP_md")
+	us := lessTermcapStyle("LESS_TERMCAP_us")
+
 	setStyle(
 		"Man page bold",
 		&textstyles.ManPageBold,
 		"LESS_TERMCAP_md",
+		md,
 		manPageStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.GenericStrong, twin.AttrBold),
 	)
 	setStyle(
 		"Man page heading",
 		&textstyles.ManPageHeading,
 		"LESS_TERMCAP_md",
+		md,
 		manPageStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.GenericHeading, twin.AttrBold),
 	)
 	setStyle(
 		"Man page underline",
 		&textstyles.ManPageUnderline,
 		"LESS_TERMCAP_us",
+		us,
 		manPageStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.GenericUnderline, twin.AttrUnderline),
 	)
 
-	// Since theme.standout defaults to nil we can't just pass it to setStyle().
-	// Instead we give it special treatment here and set it only if its
-	// environment variable is set.
+	// People who set LESS_TERMCAP_md or LESS_TERMCAP_us expect moor to color
+	// man pages like less does, and less doesn't style cross-references
+	textstyles.ManPageLink = nil
+	if md != nil || us != nil {
+		log.Trace("Man page link style left unset because of LESS_TERMCAP_md / LESS_TERMCAP_us")
+	} else {
+		// Chroma's Markdown lexer uses NameTag for link text
+		textstyles.ManPageLink = twinStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.NameTag, true)
+		if textstyles.ManPageLink == nil {
+			log.Trace("Man page link style left unset, Chroma style has none")
+		} else {
+			log.Trace("Man page link style set from Chroma: ", *textstyles.ManPageLink)
+		}
+	}
+
+	// theme.standout defaults to nil, so it is set only if its environment
+	// variable is.
 	//
 	// Ref: https://github.com/walles/moor/issues/171
-	envValue := os.Getenv("LESS_TERMCAP_so")
-	if envValue != "" {
-		style, err := TermcapToStyle(envValue)
-		if err == nil {
-			log.Trace("Standout style set from LESS_TERMCAP_so: ", style)
-			theme.standout = &style
-		} else {
-			log.Info("Ignoring invalid LESS_TERMCAP_so: ", strings.ReplaceAll(envValue, "\x1b", "ESC"), ": ", err)
-		}
+	standout := lessTermcapStyle("LESS_TERMCAP_so")
+	if standout != nil {
+		log.Trace("Standout style set from LESS_TERMCAP_so: ", *standout)
+		theme.standout = standout
 	}
 }
 
