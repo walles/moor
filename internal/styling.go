@@ -98,7 +98,7 @@ func twinStyleFromChroma(
 	}
 
 	formatted := stringBuilder.String()
-	cells := textstyles.StyledRunesFromString(twin.StyleDefault, formatted, nil, 0).StyledRunes
+	cells := textstyles.StyledRunesFromString(textstyles.Styling{}, formatted, nil, 0).StyledRunes
 	if len(cells) != 1 {
 		log.Warnf("Chroma formatter didn't return exactly one cell: %#v", cells)
 		return nil
@@ -126,6 +126,28 @@ func twinStyleFromChroma(
 	return nil
 }
 
+// The theme's style for token. If the theme has none, plain text with attr
+// added, so that man page bold and underline still show.
+func manPageStyleFromChroma(
+	terminalBackground *twin.Color,
+	chromaStyle *chroma.Style,
+	chromaFormatter chroma.Formatter,
+	chromaToken chroma.TokenType,
+	attr twin.AttrMask,
+) *twin.Style {
+	style := twinStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chromaToken, true)
+	if style != nil {
+		return style
+	}
+
+	plainText := twinStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.None, false)
+	if plainText == nil {
+		return nil
+	}
+
+	return ptr.To(plainText.WithAttr(attr))
+}
+
 // consumeLessTermcapEnvs parses LESS_TERMCAP_xx environment variables and
 // adapts the moor output accordingly.
 func consumeLessTermcapEnvs(terminalBackground *twin.Color, chromaStyle *chroma.Style, chromaFormatter chroma.Formatter) {
@@ -135,19 +157,19 @@ func consumeLessTermcapEnvs(terminalBackground *twin.Color, chromaStyle *chroma.
 		"Man page bold",
 		&textstyles.ManPageBold,
 		"LESS_TERMCAP_md",
-		twinStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.GenericStrong, false),
+		manPageStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.GenericStrong, twin.AttrBold),
 	)
 	setStyle(
 		"Man page heading",
 		&textstyles.ManPageHeading,
 		"LESS_TERMCAP_md",
-		twinStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.GenericHeading, false),
+		manPageStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.GenericHeading, twin.AttrBold),
 	)
 	setStyle(
 		"Man page underline",
 		&textstyles.ManPageUnderline,
 		"LESS_TERMCAP_us",
-		twinStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.GenericUnderline, false),
+		manPageStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.GenericUnderline, twin.AttrUnderline),
 	)
 
 	// Since theme.standout defaults to nil we can't just pass it to setStyle().
@@ -318,7 +340,7 @@ func TermcapToStyle(termcap string) (twin.Style, error) {
 	termcap = strings.ReplaceAll(termcap, "ESC", "\x1b")
 
 	// Add a character to be sure we have one to take the format from
-	cells := textstyles.StyledRunesFromString(twin.StyleDefault, termcap+"x", nil, 0).StyledRunes
+	cells := textstyles.StyledRunesFromString(textstyles.Styling{}, termcap+"x", nil, 0).StyledRunes
 	if len(cells) != 1 {
 		return twin.StyleDefault, fmt.Errorf("Expected styling only and no text")
 	}

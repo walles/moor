@@ -1,24 +1,20 @@
-package internal
+package reader
 
 import (
 	"strings"
 	"testing"
 
 	log "github.com/sirupsen/logrus"
-	"github.com/walles/moor/v2/internal/reader"
-	"github.com/walles/twin"
 	"gotest.tools/v3/assert"
 )
 
 const overstrikeBold = "b\x08bo\x08ol\x08ld\x08d"
 
-func pagerForManPageDetection(t testing.TB, text string) *Pager {
-	input := reader.NewFromTextForTesting(t.Name(), text)
-	pager := NewPager(input)
-	pager.screen = twin.NewFakeScreen(80, 25)
+func readerForManPageDetection(t testing.TB, text string) *ReaderImpl {
+	input := NewFromTextForTesting(t.Name(), text)
 	assert.NilError(t, input.Wait())
 
-	return pager
+	return input
 }
 
 // A man page starts with a title line and a blank line, so its first
@@ -38,8 +34,8 @@ func TestDetectManPageByContents(t *testing.T) {
 		}
 		lines[formattedLine] = overstrikeBold
 
-		pager := pagerForManPageDetection(t, strings.Join(lines, "\n"))
-		assert.Assert(t, pager.haveLoadedManPage(),
+		input := readerForManPageDetection(t, strings.Join(lines, "\n"))
+		assert.Assert(t, input.IsManPage(),
 			"overstrike on line %d should be detected", formattedLine)
 	}
 }
@@ -63,8 +59,8 @@ func TestDetectManPageByHeader(t *testing.T) {
 		"libpipew...-loopback(7) Miscellaneous Information Manuallibpipew...-loopback(7)",
 	} {
 		text := header + "\n\nNAME\n       ls - list directory contents\n"
-		pager := pagerForManPageDetection(t, text)
-		assert.Check(t, pager.haveLoadedManPage(), "header should be detected: %q", header)
+		input := readerForManPageDetection(t, text)
+		assert.Check(t, input.IsManPage(), "header should be detected: %q", header)
 	}
 }
 
@@ -75,8 +71,8 @@ func TestDetectManPageIgnoresNonHeaders(t *testing.T) {
 		"LS(1)                        w64devkit Manual                        LS(8)\n",
 		"printf(1)\n",
 	} {
-		pager := pagerForManPageDetection(t, text)
-		assert.Check(t, !pager.haveLoadedManPage(), "should not be detected: %q", text)
+		input := readerForManPageDetection(t, text)
+		assert.Check(t, !input.IsManPage(), "should not be detected: %q", text)
 	}
 }
 
@@ -84,16 +80,16 @@ func TestDetectManPageIgnoresNonHeaders(t *testing.T) {
 func TestDetectManPageIgnoresUnformattedText(t *testing.T) {
 	log.SetLevel(log.WarnLevel)
 
-	pager := pagerForManPageDetection(t, strings.Repeat("unformatted\n", 100))
-	assert.Assert(t, !pager.haveLoadedManPage())
+	input := readerForManPageDetection(t, strings.Repeat("unformatted\n", 100))
+	assert.Assert(t, !input.IsManPage())
 }
 
-// Man page detection runs on the UI goroutine every time the reader reports
-// progress, so it must not scan the whole line. Performance sensitive.
+// Until IsManPage() has a final answer, it runs on the UI goroutine for every
+// rendered line, so it must not scan whole lines. Performance sensitive.
 //
 // To run:
 //
-//	go test -bench=BenchmarkDetectManPage -benchmem ./internal/
+//	go test -bench=BenchmarkDetectManPage -benchmem ./internal/reader/
 //
 // Ref: https://github.com/walles/moor/issues/358
 func BenchmarkDetectManPage(b *testing.B) {
@@ -106,11 +102,13 @@ func BenchmarkDetectManPage(b *testing.B) {
 	}
 	b.SetBytes(int64(builder.Len()))
 
-	pager := pagerForManPageDetection(b, builder.String())
-
-	pager.haveLoadedManPage() // Warm up
+	reader := NewFromTextForTesting(b.Name(), builder.String())
+	assert.NilError(b, reader.Wait())
 
 	for b.Loop() {
-		pager.haveLoadedManPage()
+		// Measure the scan, not the cached answer
+		reader.isManPage.Store(nil)
+
+		reader.IsManPage()
 	}
 }

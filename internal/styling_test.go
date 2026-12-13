@@ -64,3 +64,20 @@ func TestLessTermcapMdControlsBothBoldAndHeadings(t *testing.T) {
 	assert.Equal(t, textstyles.ManPageBold, expectedStyle)
 	assert.Equal(t, textstyles.ManPageHeading, expectedStyle)
 }
+
+// Many themes, like dracula, have no styles for man page bold, underline or
+// headings. Those should still be bold and underlined, in the plain text color.
+func TestManPageStylesFromThemeWithoutThem(t *testing.T) {
+	isolateStyles(t)
+
+	redText := chroma.MustNewStyle("red-text", chroma.StyleEntries{
+		chroma.Text: "#ff0000",
+	})
+	red := twin.StyleDefault.WithForeground(twin.NewColor24Bit(0xff, 0, 0))
+
+	consumeLessTermcapEnvs(nil, redText, formatters.TTY16m)
+
+	assert.Equal(t, textstyles.ManPageBold, red.WithAttr(twin.AttrBold))
+	assert.Equal(t, textstyles.ManPageUnderline, red.WithAttr(twin.AttrUnderline))
+	assert.Equal(t, textstyles.ManPageHeading, red.WithAttr(twin.AttrBold))
+}

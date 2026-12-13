@@ -85,7 +85,7 @@ func isUniformlyStyled(highlighted string) bool {
 		// Line by line because that's how it will be rendered, and moor starts
 		// each line from a clean slate. The nil line index is only used for
 		// error reporting.
-		for _, cell := range textstyles.StyledRunesFromString(twin.StyleDefault, line, nil, 0).StyledRunes {
+		for _, cell := range textstyles.StyledRunesFromString(textstyles.Styling{}, line, nil, 0).StyledRunes {
 			background := cell.Style.Background()
 			if initialBackground == nil {
 				initialBackground = &background

@@ -31,7 +31,7 @@ func (line *Line) rawString() string {
 // maxCellsCount: at most this many cells will be included in the result. If 0,
 // there is no limit. For BenchmarkRenderHugeLine() performance.
 func (line *Line) HighlightedTokens(
-	plainTextStyle twin.Style,
+	styling textstyles.Styling,
 	searchHitStyle twin.Style,
 	activeSearch search.Search,
 	lineIndex linemetadata.Index,
@@ -53,7 +53,7 @@ func (line *Line) HighlightedTokens(
 		containsSearchHit = !matchRanges.Empty() || activeSearch.Matches(plain)
 	}
 
-	fromString := textstyles.StyledRunesFromString(plainTextStyle, line.rawString(), &lineIndex, maxCellsCount)
+	fromString := textstyles.StyledRunesFromString(styling, line.rawString(), &lineIndex, maxCellsCount)
 	returnRunes := make([]textstyles.CellWithMetadata, 0, len(fromString.StyledRunes))
 	lastWasSearchHit := false
 	for _, token := range fromString.StyledRunes {

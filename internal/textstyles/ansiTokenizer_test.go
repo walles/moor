@@ -79,7 +79,7 @@ func TestTokenize(t *testing.T) {
 				var loglines strings.Builder
 				log.SetOutput(&loglines)
 
-				tokens := StyledRunesFromString(twin.StyleDefault, line, lineIndex, 0).StyledRunes
+				tokens := StyledRunesFromString(Styling{}, line, lineIndex, 0).StyledRunes
 				plainString := StripFormatting(line, *lineIndex)
 				if len(tokens) != utf8.RuneCountInString(plainString) {
 					t.Errorf("%s:%s: len(tokens)=%d, len(plainString)=%d for: <%s>",
@@ -154,7 +154,7 @@ func TestAllSupportedTextAttributes(t *testing.T) {
 		tc := testCase
 		t.Run(tc.name, func(t *testing.T) {
 			input := "a\x1b[" + tc.onCode + "mb\x1b[" + tc.offCode + "mc"
-			tokens := StyledRunesFromString(twin.StyleDefault, input, nil, 0).StyledRunes
+			tokens := StyledRunesFromString(Styling{}, input, nil, 0).StyledRunes
 
 			assert.Equal(t, len(tokens), 3)
 			assert.Equal(t, tokens[0], CellWithMetadata{Rune: 'a', Style: twin.StyleDefault})
@@ -166,7 +166,7 @@ func TestAllSupportedTextAttributes(t *testing.T) {
 
 func TestManPages(t *testing.T) {
 	// Bold
-	tokens := StyledRunesFromString(twin.StyleDefault, "ab\bbc", nil, 0).StyledRunes
+	tokens := StyledRunesFromString(Styling{}, "ab\bbc", nil, 0).StyledRunes
 	assert.Equal(t, len(tokens), 3)
 	assert.Equal(t, tokens[0], CellWithMetadata{Rune: 'a', Style: twin.StyleDefault})
 	assert.Equal(t, tokens[1], CellWithMetadata{Rune: 'b', Style: twin.StyleDefault.WithAttr(twin.AttrBold)})
@@ -174,14 +174,14 @@ func TestManPages(t *testing.T) {
 
 	// Bold underlined underscore, as in a bold italic "a_b"
 	boldUnderline := ManPageBold.WithAttr(twin.AttrUnderline)
-	tokens = StyledRunesFromString(twin.StyleDefault, "_\ba\ba_\b_\b__\bb\bb", nil, 0).StyledRunes
+	tokens = StyledRunesFromString(Styling{}, "_\ba\ba_\b_\b__\bb\bb", nil, 0).StyledRunes
 	assert.Equal(t, len(tokens), 3)
 	assert.Equal(t, tokens[0], CellWithMetadata{Rune: 'a', Style: boldUnderline})
 	assert.Equal(t, tokens[1], CellWithMetadata{Rune: '_', Style: boldUnderline})
 	assert.Equal(t, tokens[2], CellWithMetadata{Rune: 'b', Style: boldUnderline})
 
 	// Underline
-	tokens = StyledRunesFromString(twin.StyleDefault, "a_\bbc", nil, 0).StyledRunes
+	tokens = StyledRunesFromString(Styling{}, "a_\bbc", nil, 0).StyledRunes
 	assert.Equal(t, len(tokens), 3)
 	assert.Equal(t, tokens[0], CellWithMetadata{Rune: 'a', Style: twin.StyleDefault})
 	assert.Equal(t, tokens[1], CellWithMetadata{Rune: 'b', Style: twin.StyleDefault.WithAttr(twin.AttrUnderline)})
@@ -189,7 +189,7 @@ func TestManPages(t *testing.T) {
 
 	// Bullet point 1, taken from doing this on my macOS system:
 	// env PAGER="hexdump -C" man printf | moor
-	tokens = StyledRunesFromString(twin.StyleDefault, "a+\b+\bo\bob", nil, 0).StyledRunes
+	tokens = StyledRunesFromString(Styling{}, "a+\b+\bo\bob", nil, 0).StyledRunes
 	assert.Equal(t, len(tokens), 3)
 	assert.Equal(t, tokens[0], CellWithMetadata{Rune: 'a', Style: twin.StyleDefault})
 	assert.Equal(t, tokens[1], CellWithMetadata{Rune: '•', Style: twin.StyleDefault})
@@ -197,11 +197,117 @@ func TestManPages(t *testing.T) {
 
 	// Bullet point 2, taken from doing this using the "fish" shell on my macOS system:
 	// man printf | hexdump -C | moor
-	tokens = StyledRunesFromString(twin.StyleDefault, "a+\bob", nil, 0).StyledRunes
+	tokens = StyledRunesFromString(Styling{}, "a+\bob", nil, 0).StyledRunes
 	assert.Equal(t, len(tokens), 3)
 	assert.Equal(t, tokens[0], CellWithMetadata{Rune: 'a', Style: twin.StyleDefault})
 	assert.Equal(t, tokens[1], CellWithMetadata{Rune: '•', Style: twin.StyleDefault})
 	assert.Equal(t, tokens[2], CellWithMetadata{Rune: 'b', Style: twin.StyleDefault})
+}
+
+// Linux man pages come with SGR bold and underline rather than backspace
+// overstrike. On man pages, those get the man page styles. Escape sequences
+// taken from "MAN_KEEP_FORMATTING=1 man ls".
+func TestSgrManPages(t *testing.T) {
+	defer ResetManPageStyles()
+
+	// Marker styles we can recognize and test for
+	ManPageBold = twin.StyleDefault.WithForeground(twin.NewColor16(2))
+	ManPageUnderline = twin.StyleDefault.WithForeground(twin.NewColor16(3)).WithAttr(twin.AttrUnderline)
+
+	plainText := twin.StyleDefault.WithForeground(twin.NewColor16(7))
+	manPage := Styling{PlainText: plainText, ManPage: true}
+	blue := twin.StyleDefault.WithForeground(twin.NewColor16(4))
+
+	for _, tc := range []struct {
+		name    string
+		styling Styling
+		input   string
+		middle  twin.Style // Expected style of the "b" in the middle
+	}{
+		{"Bold", manPage, "a\x1b[1mb\x1b[22mc", ManPageBold},
+		{"Underline", manPage, "a\x1b[4mb\x1b[24mc", ManPageUnderline},
+		{"Bold underline, merged like for overstrike", manPage, "a\x1b[1m\x1b[4mb\x1b[0mc", ManPageBold.WithAttr(twin.AttrUnderline)},
+		{"Bold right after a reset", manPage, "a\x1b[0;1mb\x1b[0mc", ManPageBold},
+		{"Colors are left alone", manPage, "a\x1b[34mb\x1b[0mc", blue},
+		{"Not a man page, bold stays bold", Styling{PlainText: plainText}, "a\x1b[1mb\x1b[22mc", plainText.WithAttr(twin.AttrBold)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cells := StyledRunesFromString(tc.styling, tc.input, nil, 0).StyledRunes
+			assert.Equal(t, len(cells), 3)
+			assert.Equal(t, cells[0], CellWithMetadata{Rune: 'a', Style: plainText})
+			assert.Equal(t, cells[1], CellWithMetadata{Rune: 'b', Style: tc.middle})
+			assert.Equal(t, cells[2], CellWithMetadata{Rune: 'c', Style: plainText})
+		})
+	}
+}
+
+// Headings in Linux man pages are bold with SGR. Escape sequences taken from
+// "MAN_KEEP_FORMATTING=1 man ls" and translated man pages.
+func TestSgrManPageHeadings(t *testing.T) {
+	defer ResetManPageStyles()
+
+	// Marker styles we can recognize and test for
+	ManPageBold = twin.StyleDefault.WithForeground(twin.NewColor16(2))
+	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(5))
+
+	manPage := Styling{ManPage: true}
+
+	for _, heading := range []string{
+		"\x1b[1mNAME\x1b[0m",
+		"\x1b[1mSEE ALSO\x1b[0m",
+		"\x1b[1m名前\x1b[0m",
+		"\x1b[1mІМʼЯ\x1b[0m",
+	} {
+		t.Run(heading, func(t *testing.T) {
+			cells := StyledRunesFromString(manPage, heading, nil, 0).StyledRunes
+			assert.Assert(t, len(cells) > 0)
+			for _, cell := range cells {
+				assert.Equal(t, cell.Style, ManPageHeading, "%q", cell.Rune)
+			}
+		})
+	}
+
+	for _, notHeading := range []struct {
+		name    string
+		styling Styling
+		input   string
+	}{
+		{"Not ALL CAPS", manPage, "\x1b[1mName\x1b[0m"},
+		{"Indented", manPage, "   \x1b[1mNAME\x1b[0m"},
+		{"Not all bold", manPage, "\x1b[1mNAME\x1b[0m X"},
+		{"Not a man page", Styling{}, "\x1b[1mNAME\x1b[0m"},
+	} {
+		t.Run(notHeading.name, func(t *testing.T) {
+			for _, cell := range StyledRunesFromString(notHeading.styling, notHeading.input, nil, 0).StyledRunes {
+				assert.Assert(t, cell.Style != ManPageHeading, "%q", cell.Rune)
+			}
+		})
+	}
+}
+
+// Themes without a style for man page bold make ManPageBold look just like
+// plain text. Plain lines must still not become headings.
+func TestSgrManPageHeadingsWithPlainBold(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageBold = twin.StyleDefault
+	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(5))
+
+	manPage := Styling{ManPage: true}
+
+	for _, notHeading := range []string{"====", "1234", "LS(1)"} {
+		t.Run(notHeading, func(t *testing.T) {
+			for _, cell := range StyledRunesFromString(manPage, notHeading, nil, 0).StyledRunes {
+				assert.Assert(t, cell.Style != ManPageHeading, "%q", cell.Rune)
+			}
+		})
+	}
+
+	cells := StyledRunesFromString(manPage, "\x1b[1mNAME\x1b[0m", nil, 0).StyledRunes
+	assert.Equal(t, len(cells), 4)
+	for _, cell := range cells {
+		assert.Equal(t, cell.Style, ManPageHeading, "%q", cell.Rune)
+	}
 }
 
 func TestManPageHeadings(t *testing.T) {
@@ -219,7 +325,7 @@ func TestManPageHeadings(t *testing.T) {
 	}
 
 	// A line with only man page bold caps should be considered a heading
-	for _, token := range StyledRunesFromString(twin.StyleDefault, manPageHeading, nil, 0).StyledRunes {
+	for _, token := range StyledRunesFromString(Styling{}, manPageHeading, nil, 0).StyledRunes {
 		assert.Equal(t, token.Style, ManPageHeading)
 	}
 
@@ -230,12 +336,12 @@ func TestManPageHeadings(t *testing.T) {
 
 	// A line with only non-man-page bold caps should not be considered a heading
 	wrongKindOfBold := "\x1b[1mJOHAN HELLO"
-	for _, token := range StyledRunesFromString(twin.StyleDefault, wrongKindOfBold, nil, 0).StyledRunes {
+	for _, token := range StyledRunesFromString(Styling{}, wrongKindOfBold, nil, 0).StyledRunes {
 		assert.Equal(t, token.Style, twin.StyleDefault.WithAttr(twin.AttrBold))
 	}
 
 	// A line with not all caps should not be considered a heading
-	for _, token := range StyledRunesFromString(twin.StyleDefault, notAllCaps, nil, 0).StyledRunes {
+	for _, token := range StyledRunesFromString(Styling{}, notAllCaps, nil, 0).StyledRunes {
 		assert.Equal(t, token.Style, twin.StyleDefault.WithAttr(twin.AttrBold))
 	}
 }
@@ -293,14 +399,14 @@ func TestManPageEmboldened(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			plainString := strings.ReplaceAll(tc.plain, "<", "\b")
-			plain := StyledRunesFromString(twin.StyleDefault, plainString, nil, 0).StyledRunes
+			plain := StyledRunesFromString(Styling{}, plainString, nil, 0).StyledRunes
 			for _, cell := range plain {
 				// Unparsed backspaces render as '<'
 				assert.Assert(t, cell.Rune != '<', "Plain sequence should parse without leftover backspaces")
 			}
 
 			emboldenedString := strings.ReplaceAll(tc.emboldened, "<", "\b")
-			emboldened := StyledRunesFromString(twin.StyleDefault, emboldenedString, nil, 0).StyledRunes
+			emboldened := StyledRunesFromString(Styling{}, emboldenedString, nil, 0).StyledRunes
 			assert.DeepEqual(t, emboldened, plain)
 
 			// Search uses the stripped string, so it must match what's on
@@ -374,7 +480,7 @@ func TestRawUpdateStyle(t *testing.T) {
 func TestHyperlink_escBackslash(t *testing.T) {
 	url := "http://example.com"
 
-	tokens := StyledRunesFromString(twin.StyleDefault, "a\x1b]8;;"+url+"\x1b\\bc\x1b]8;;\x1b\\d", nil, 0).StyledRunes
+	tokens := StyledRunesFromString(Styling{}, "a\x1b]8;;"+url+"\x1b\\bc\x1b]8;;\x1b\\d", nil, 0).StyledRunes
 
 	assert.DeepEqual(t, tokens, []CellWithMetadata{
 		{Rune: 'a', Style: twin.StyleDefault},
@@ -391,7 +497,7 @@ func TestHyperlink_escBackslash(t *testing.T) {
 func TestHyperlink_bell(t *testing.T) {
 	url := "http://example.com"
 
-	tokens := StyledRunesFromString(twin.StyleDefault, "a\x1b]8;;"+url+"\x07bc\x1b]8;;\x07d", nil, 0).StyledRunes
+	tokens := StyledRunesFromString(Styling{}, "a\x1b]8;;"+url+"\x07bc\x1b]8;;\x07d", nil, 0).StyledRunes
 
 	assert.DeepEqual(t, tokens, []CellWithMetadata{
 		{Rune: 'a', Style: twin.StyleDefault},
@@ -405,7 +511,7 @@ func TestHyperlink_bell(t *testing.T) {
 // Test with some other ESC sequence than ESC-backslash
 func TestHyperlink_nonTerminatingEsc(t *testing.T) {
 	complete := "a\x1b]8;;https://example.com\x1bbc"
-	tokens := StyledRunesFromString(twin.StyleDefault, complete, nil, 0).StyledRunes
+	tokens := StyledRunesFromString(Styling{}, complete, nil, 0).StyledRunes
 
 	// This should not be treated as any link
 	for i := 0; i < len(complete); i++ {
@@ -425,7 +531,7 @@ func TestHyperlink_incomplete(t *testing.T) {
 	for l := len(complete) - 1; l >= 0; l-- {
 		incomplete := complete[:l]
 		t.Run(fmt.Sprintf("l=%d incomplete=<%s>", l, strings.ReplaceAll(incomplete, "\x1b", "ESC")), func(t *testing.T) {
-			tokens := StyledRunesFromString(twin.StyleDefault, incomplete, nil, 0).StyledRunes
+			tokens := StyledRunesFromString(Styling{}, incomplete, nil, 0).StyledRunes
 
 			for i := 0; i < l; i++ {
 				if complete[i] == '\x1b' {
@@ -463,7 +569,7 @@ func TestIssue372(t *testing.T) {
 	assert.Equal(t, 2, len(lines))
 	assert.Equal(t, 0, len(lines[1]))
 
-	styled := StyledRunesFromString(twin.StyleDefault, lines[0], nil, maxCellsCount).StyledRunes
+	styled := StyledRunesFromString(Styling{}, lines[0], nil, maxCellsCount).StyledRunes
 	assert.Equal(t, len(styled), maxCellsCount)
 }
 
@@ -490,7 +596,7 @@ func TestManPageFormattingDeliversRequestedCellsCount(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			line := prefix + "\x1b[31m" + strings.Repeat("x", 5000)
 
-			styled := StyledRunesFromString(twin.StyleDefault, line, nil, requestedCellsCount).StyledRunes
+			styled := StyledRunesFromString(Styling{}, line, nil, requestedCellsCount).StyledRunes
 			assert.Equal(t, len(styled), requestedCellsCount)
 		})
 	}
@@ -506,7 +612,7 @@ func TestTabExpansionRespectsCellsLimit(t *testing.T) {
 	// Far more tabs than the limit leaves room for
 	line := strings.Repeat("\t", 500)
 
-	styled := StyledRunesFromString(twin.StyleDefault, line, nil, requestedCellsCount).StyledRunes
+	styled := StyledRunesFromString(Styling{}, line, nil, requestedCellsCount).StyledRunes
 
 	assert.Assert(t, len(styled) >= requestedCellsCount,
 		"got %d cells, want at least the %d requested", len(styled), requestedCellsCount)
@@ -538,8 +644,8 @@ func TestCellsLimitOnlyTruncates(t *testing.T) {
 			// window worth of text, so that the scan really does get cut short
 			line := prefix + "\x1b[31m" + strings.Repeat("y", 2*requestedCellsCount*maxBytesPerCell)
 
-			unlimited := StyledRunesFromString(twin.StyleDefault, line, nil, 0).StyledRunes
-			limited := StyledRunesFromString(twin.StyleDefault, line, nil, requestedCellsCount).StyledRunes
+			unlimited := StyledRunesFromString(Styling{}, line, nil, 0).StyledRunes
+			limited := StyledRunesFromString(Styling{}, line, nil, requestedCellsCount).StyledRunes
 
 			assert.Equal(t, len(limited), requestedCellsCount)
 			assert.DeepEqual(t,
@@ -561,7 +667,7 @@ func TestCellsLimitCountsCellsNotEscapeBytes(t *testing.T) {
 	noopEscapes := strings.Repeat("\x1b[31m\x1b[m", requestedCellsCount*maxBytesPerCell)
 	line := noopEscapes + "\x1b[1m" + strings.Repeat("x", requestedCellsCount)
 
-	styled := StyledRunesFromString(twin.StyleDefault, line, nil, requestedCellsCount).StyledRunes
+	styled := StyledRunesFromString(Styling{}, line, nil, requestedCellsCount).StyledRunes
 
 	assert.Equal(t, len(styled), requestedCellsCount)
 	for _, cell := range styled {
@@ -663,6 +769,6 @@ func BenchmarkStyledRunesFromHugeAnsiLine(b *testing.B) {
 	for b.Loop() {
 		// 81 is what an 80 column terminal asks for, see HighlightedTokens()
 		// callers
-		StyledRunesFromString(twin.StyleDefault, line, nil, 81)
+		StyledRunesFromString(Styling{}, line, nil, 81)
 	}
 }
