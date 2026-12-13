@@ -165,6 +165,10 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 	styleUnprintable := twin.StyleDefault.WithBackground(twin.NewColor16(1)).WithForeground(twin.NewColor16(7))
 
 	trailer := styledStringsFromString(styling.PlainText, s, lineIndex, maxCellsCount, func(str string, style twin.Style) int {
+		if styling.ManPage {
+			style = manPageStyleFromSgr(style, styling.PlainText)
+		}
+
 		// Ask only for the cells we still have room for
 		remainingCellsCount := 0 // Zero means no limit
 		if maxCellsCount > 0 {
@@ -290,6 +294,42 @@ func consumeEmboldened(runes *lazyRunes, consume func(*lazyRunes) *twin.StyledRu
 	}
 }
 
+// Merge ManPageUnderline attributes into ManPageBold to form boldUnderline.
+// Based on the screenshots here: https://github.com/walles/moor/issues/310
+func manPageBoldUnderline() twin.Style {
+	boldUnderline := ManPageBold
+	if ManPageUnderline.HasAttr(twin.AttrUnderline) {
+		boldUnderline = boldUnderline.WithAttr(twin.AttrUnderline)
+	}
+	if ManPageUnderline.HasAttr(twin.AttrItalic) {
+		boldUnderline = boldUnderline.WithAttr(twin.AttrItalic)
+	}
+	return boldUnderline
+}
+
+// Man pages from groff with SGR output, the Linux default, come with SGR bold
+// and underline. Give those the same styles as backspace encoded bold and
+// underline. Anything else, like a color or a hyperlink, is left alone.
+func manPageStyleFromSgr(style twin.Style, plainTextStyle twin.Style) twin.Style {
+	base := style.WithoutAttr(twin.AttrBold).WithoutAttr(twin.AttrUnderline)
+	if base != plainTextStyle && base != twin.StyleDefault {
+		return style
+	}
+
+	bold := style.HasAttr(twin.AttrBold)
+	underline := style.HasAttr(twin.AttrUnderline)
+	switch {
+	case bold && underline:
+		return manPageBoldUnderline()
+	case bold:
+		return ManPageBold
+	case underline:
+		return ManPageUnderline
+	default:
+		return style
+	}
+}
+
 // Consume '_<x<x', where '<' is backspace and the result is a bold underlined 'x'
 func consumeBoldUnderline(runes *lazyRunes) *twin.StyledRune {
 	if runes.getRelative(4) == nil {
@@ -325,15 +365,7 @@ func consumeBoldUnderline(runes *lazyRunes) *twin.StyledRune {
 		return nil
 	}
 
-	// Merge ManPageUnderline attributes into ManPageBold to form boldUnderline.
-	// Based on the screenshots here: https://github.com/walles/moor/issues/310
-	boldUnderline := ManPageBold
-	if ManPageUnderline.HasAttr(twin.AttrUnderline) {
-		boldUnderline = boldUnderline.WithAttr(twin.AttrUnderline)
-	}
-	if ManPageUnderline.HasAttr(twin.AttrItalic) {
-		boldUnderline = boldUnderline.WithAttr(twin.AttrItalic)
-	}
+	boldUnderline := manPageBoldUnderline()
 
 	// We have a match!
 	result := &twin.StyledRune{
