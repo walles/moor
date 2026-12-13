@@ -280,6 +280,7 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 			cells[i].Style = ManPageHeading.WithHyperlink(cells[i].Style.HyperlinkURL())
 		}
 	} else if styling.ManPage {
+		styleManPageOptions(cells, styling.PlainText)
 		styleManPageCrossReferences(cells, styling.PlainText)
 	}
 

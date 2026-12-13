@@ -157,6 +157,25 @@ func manPageStyleFromChroma(
 	return ptr.To(plainText.WithAttr(attr))
 }
 
+// The theme's style for a man page element, like links or options. Nil if the
+// theme has none, which leaves the element styled the way the man page styles
+// it.
+func manPageElementStyle(
+	name string,
+	terminalBackground *twin.Color,
+	chromaStyle *chroma.Style,
+	chromaFormatter chroma.Formatter,
+	chromaToken chroma.TokenType,
+) *twin.Style {
+	style := twinStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chromaToken, true)
+	if style == nil {
+		log.Trace("Man page ", name, " style left unset, Chroma style has none")
+	} else {
+		log.Trace("Man page ", name, " style set from Chroma: ", *style)
+	}
+	return style
+}
+
 // consumeLessTermcapEnvs parses LESS_TERMCAP_xx environment variables and
 // adapts the moor output accordingly.
 func consumeLessTermcapEnvs(terminalBackground *twin.Color, chromaStyle *chroma.Style, chromaFormatter chroma.Formatter) {
@@ -188,18 +207,16 @@ func consumeLessTermcapEnvs(terminalBackground *twin.Color, chromaStyle *chroma.
 	)
 
 	// People who set LESS_TERMCAP_md or LESS_TERMCAP_us expect moor to color
-	// man pages like less does, and less doesn't style cross-references
+	// man pages like less does, so that turns off moor's own styling of man
+	// page elements
 	textstyles.ManPageLink = nil
+	textstyles.ManPageOption = nil
 	if md != nil || us != nil {
-		log.Trace("Man page link style left unset because of LESS_TERMCAP_md / LESS_TERMCAP_us")
+		log.Trace("Man page element styles left unset because of LESS_TERMCAP_md / LESS_TERMCAP_us")
 	} else {
 		// Chroma's Markdown lexer uses NameTag for link text
-		textstyles.ManPageLink = twinStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.NameTag, true)
-		if textstyles.ManPageLink == nil {
-			log.Trace("Man page link style left unset, Chroma style has none")
-		} else {
-			log.Trace("Man page link style set from Chroma: ", *textstyles.ManPageLink)
-		}
+		textstyles.ManPageLink = manPageElementStyle("link", terminalBackground, chromaStyle, chromaFormatter, chroma.NameTag)
+		textstyles.ManPageOption = manPageElementStyle("option", terminalBackground, chromaStyle, chromaFormatter, chroma.NameAttribute)
 	}
 
 	// theme.standout defaults to nil, so it is set only if its environment
