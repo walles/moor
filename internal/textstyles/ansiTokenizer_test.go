@@ -312,9 +312,19 @@ func TestSgrManPageHeadingsWithPlainBold(t *testing.T) {
 
 // The runs of cells styled as ManPageLink, separated by "|"
 func manPageLinks(cells []CellWithMetadata) string {
+	return cellsStyledAs(cells, ManPageLink)
+}
+
+// The runs of cells styled as ManPageOption, separated by "|"
+func manPageOptions(cells []CellWithMetadata) string {
+	return cellsStyledAs(cells, ManPageOption)
+}
+
+// The runs of cells styled as style, hyperlinks ignored, separated by "|"
+func cellsStyledAs(cells []CellWithMetadata, style *twin.Style) string {
 	text := []rune{}
 	for _, cell := range cells {
-		if ManPageLink != nil && cell.Style.WithHyperlink(nil) == *ManPageLink {
+		if style != nil && cell.Style.WithHyperlink(nil) == *style {
 			text = append(text, cell.Rune)
 		} else {
 			text = append(text, ' ')
@@ -353,8 +363,9 @@ func TestManPageCrossReferences(t *testing.T) {
 		{"Sentence punctuation", manPage, "(see ls(1)).", "ls(1)"},
 		{"At sign in the name", manPage, "user@.service(5) kitten-@-ls(1)", "user@.service(5)|kitten-@-ls(1)"},
 		{"Section 0 with letters", manPage, "see limits.h(0p)", "limits.h(0p)"},
-		// Upstream groff 1.23 renders unescaped "-" as U+2010 HYPHEN. Debian
-		// maps it back to ASCII in /etc/groff/man.local, others don't.
+		// groff 1.23 renders unescaped "-" as U+2010 HYPHEN. Debian's groff
+		// package maps it back to ASCII in /etc/groff/man.local, others may
+		// not.
 		{"Unicode hyphen", manPage, "see git\u2010log(1)", "git\u2010log(1)"},
 
 		{"Code, number", manPage, "htons(1234); PyList_New(0); bell(007); f(0x10)", ""},
@@ -384,6 +395,91 @@ func TestManPageCrossReferenceHyperlinks(t *testing.T) {
 	for _, cell := range cells[4:12] {
 		url := cell.Style.HyperlinkURL()
 		assert.Assert(t, url != nil && *url == "man:troff(1)", "%q", cell.Rune)
+	}
+}
+
+// Options like "-l" or "--all". Escape sequences taken from "man -l" output,
+// see analyze-detection.py in issue #485.
+func TestManPageOptions(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageBold = twin.StyleDefault.WithForeground(twin.NewColor16(2))
+	ManPageUnderline = twin.StyleDefault.WithForeground(twin.NewColor16(3))
+	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(5))
+	ManPageLink = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(6)))
+	ManPageOption = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(4)))
+
+	manPage := Styling{ManPage: true}
+
+	for _, tc := range []struct {
+		name    string
+		styling Styling
+		input   string
+		options string
+	}{
+		{"Bold short", manPage, "       \x1b[1m-l\x1b[22m     use a long listing format", "-l"},
+		{"Bold long", manPage, "       \x1b[1m--all\x1b[22m", "--all"},
+		{"Underlined", manPage, "See also \x1b[4m--data\x1b[24m.", "--data"},
+		{"Bold underlined", manPage, "\x1b[1;4m--data\x1b[0m", "--data"},
+		{"Overstrike", manPage, "       -\b-l\bl, -\b--\b-a\bal\bll\bl", "-l|--all"},
+		{"Short and long", manPage, "       \x1b[1m-a\x1b[22m, \x1b[1m--all\x1b[22m", "-a|--all"},
+		{"Digit", manPage, "\x1b[1m-1\x1b[22m     list one file per line", "-1"},
+		{"Dashes inside", manPage, "\x1b[1m--no-group\x1b[22m", "--no-group"},
+		{"Synopsis", manPage, "zramctl [\x1b[1m-f\x1b[22m | zramdev] [\x1b[1m-s \x1b[4msize\x1b[24m\x1b[22m]", "-f|-s"},
+		{"Argument", manPage, "\x1b[1m--check-prefix prefix\x1b[22m", "--check-prefix"},
+		{"Value", manPage, "\x1b[1m--color=\x1b[4mWHEN\x1b[0m", "--color"},
+		{"One run", manPage, "\x1b[1m-U, --user USER\x1b[22m", "-U|--user"},
+		{"One run, long first", manPage, "\x1b[1m--help, -h\x1b[22m", "--help|-h"},
+		{"Alternatives", manPage, "\x1b[1m-r | --remote\x1b[22m and \x1b[1m-U/--user-group\x1b[22m", "-r|--remote|-U|--user-group"},
+		{"Command line", manPage, "\x1b[1mgit diff --cached\x1b[22m", "--cached"},
+		{"Parenthesized", manPage, "(\x1b[1m-dd\x1b[22m even more)", "-dd"},
+		{"Optional value", manPage, "\x1b[1m--wait[=SECONDS]\x1b[22m", "--wait"},
+		{"Sentence punctuation", manPage, "see \x1b[1m--resizefs.\x1b[22m", "--resizefs"},
+		{"Hyperlinked", manPage, "\x1b]8;;https://example.com/\x1b\\\x1b[1m--all\x1b[22m\x1b]8;;\x1b\\", "--all"},
+		// groff 1.23 renders unescaped "-" as U+2010 HYPHEN. Debian's groff
+		// package maps it back to ASCII in /etc/groff/man.local, others may
+		// not.
+		{"Unicode hyphens", manPage, "\x1b[1m\u2010\u2010no\u2010group\x1b[22m", "\u2010\u2010no\u2010group"},
+
+		{"Plain", manPage, "zstd -9 or ls --long", ""},
+		{"Bare dashes", manPage, "\x1b[1m-\x1b[22m and \x1b[1m--\x1b[22m", ""},
+		{"Dash inside a word", manPage, "\x1b[4mname\x1b[24m\x1b[1m-default\x1b[22m \x1b[1mmachine-gcc\x1b[22m", ""},
+		{"Negative number", manPage, "\x1b[1mPASS_MAX_DAYS =-1\x1b[22m", ""},
+		{"Colored", manPage, "\x1b[1;34m--all\x1b[0m", ""},
+		{"Not a man page", Styling{}, "\x1b[1m--all\x1b[22m", ""},
+		{"Heading wins", manPage, "\x1b[1m-X\x1b[0m", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cells := StyledRunesFromString(tc.styling, tc.input, nil, 0).StyledRunes
+			assert.Equal(t, manPageOptions(cells), tc.options)
+		})
+	}
+}
+
+// Options and cross-references on the same line each get their own style
+func TestManPageOptionsAndCrossReferences(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageLink = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(6)))
+	ManPageOption = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(4)))
+
+	input := "\x1b[1m--color\x1b[22m, see \x1b[1mdircolors\x1b[22m(1)"
+	cells := StyledRunesFromString(Styling{ManPage: true}, input, nil, 0).StyledRunes
+	assert.Equal(t, manPageOptions(cells), "--color")
+	assert.Equal(t, manPageLinks(cells), "dircolors(1)")
+}
+
+// With no option style, options keep the bold or underline groff gave them
+func TestManPageOptionsUnstyled(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageBold = twin.StyleDefault.WithForeground(twin.NewColor16(2))
+	ManPageOption = nil
+
+	cells := StyledRunesFromString(Styling{ManPage: true}, "  \x1b[1m--all\x1b[22m", nil, 0).StyledRunes
+	assert.Equal(t, len(cells), 7)
+	for _, cell := range cells[2:] {
+		assert.Equal(t, cell.Style, ManPageBold, "%q", cell.Rune)
 	}
 }
 
