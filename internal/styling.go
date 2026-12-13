@@ -158,8 +158,8 @@ func manPageStyleFromChroma(
 }
 
 // The theme's style for a man page element, like links or options. Nil if the
-// theme has none, which leaves the element styled the way the man page styles
-// it.
+// theme has none. Then the element gets no style of its own, and looks like
+// any other man page text.
 func manPageElementStyle(
 	name string,
 	terminalBackground *twin.Color,

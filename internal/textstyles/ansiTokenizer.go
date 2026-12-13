@@ -37,11 +37,13 @@ func manPageStyleDefaults() (bold twin.Style, underline twin.Style, heading twin
 }
 
 // Style for man page cross-references, like "ls(1)". Configured from
-// styling.go. Nil leaves them styled the way the man page styles them.
+// styling.go. With nil, they get no style of their own, and look like any
+// other bold, underlined or plain man page text.
 var ManPageLink *twin.Style
 
-// Style for man page options, like "--all". Configured from styling.go. Nil
-// leaves them styled the way the man page styles them.
+// Style for man page options, like "--all". Configured from styling.go. With
+// nil, they get no style of their own, and look like any other bold or
+// underlined man page text.
 var ManPageOption *twin.Style
 
 // ResetManPageStyles restores the man page styles to their defaults. Meant for
