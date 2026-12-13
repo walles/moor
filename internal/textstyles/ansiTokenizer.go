@@ -165,8 +165,15 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 	// Specs: https://en.wikipedia.org/wiki/ANSI_escape_code#3-bit_and_4-bit
 	styleUnprintable := twin.StyleDefault.WithBackground(twin.NewColor16(1)).WithForeground(twin.NewColor16(7))
 
+	// For man page heading detection. Decided from the SGR styles, since
+	// ManPageBold may look just like plain text.
+	allTextIsBold := true
+
 	trailer := styledStringsFromString(styling.PlainText, s, lineIndex, maxCellsCount, func(str string, style twin.Style) int {
 		if styling.ManPage {
+			if !isSgrBold(style, styling.PlainText) && strings.TrimSpace(str) != "" {
+				allTextIsBold = false
+			}
 			style = manPageStyleFromSgr(style, styling.PlainText)
 		}
 
@@ -254,7 +261,7 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 	// A full result may have been cut short, so we can't tell whether the rest
 	// of the line would still be a heading
 	complete := maxCellsCount == 0 || len(cells) < maxCellsCount
-	if styling.ManPage && complete && isManPageHeadingCells(cells) {
+	if styling.ManPage && complete && allTextIsBold && isManPageHeadingCells(cells) {
 		for i := range cells {
 			cells[i].Style = ManPageHeading
 		}
@@ -304,19 +311,15 @@ func consumeEmboldened(runes *lazyRunes, consume func(*lazyRunes) *twin.StyledRu
 	}
 }
 
-// Like parseManPageHeading(), but for cells already styled from SGR. A heading
-// starts at the first column, its non-space cells are all ManPageBold, and it
-// has no lowercase letters.
+// Like parseManPageHeading(), but for cells from SGR styled text that is all
+// bold. A heading starts at the first column and has no lowercase letters.
 func isManPageHeadingCells(cells []CellWithMetadata) bool {
 	if len(cells) == 0 || unicode.IsSpace(cells[0].Rune) {
 		return false
 	}
 
 	for _, cell := range cells {
-		if unicode.IsSpace(cell.Rune) {
-			continue
-		}
-		if cell.Style != ManPageBold || unicode.IsLower(cell.Rune) {
+		if unicode.IsLower(cell.Rune) {
 			return false
 		}
 	}
@@ -341,8 +344,7 @@ func manPageBoldUnderline() twin.Style {
 // and underline. Give those the same styles as backspace encoded bold and
 // underline. Anything else, like a color or a hyperlink, is left alone.
 func manPageStyleFromSgr(style twin.Style, plainTextStyle twin.Style) twin.Style {
-	base := style.WithoutAttr(twin.AttrBold).WithoutAttr(twin.AttrUnderline)
-	if base != plainTextStyle && base != twin.StyleDefault {
+	if !isSgrBoldOrUnderline(style, plainTextStyle) {
 		return style
 	}
 
@@ -358,6 +360,19 @@ func manPageStyleFromSgr(style twin.Style, plainTextStyle twin.Style) twin.Style
 	default:
 		return style
 	}
+}
+
+// True if style is plain text with nothing but bold and / or underline added
+func isSgrBoldOrUnderline(style twin.Style, plainTextStyle twin.Style) bool {
+	base := style.WithoutAttr(twin.AttrBold).WithoutAttr(twin.AttrUnderline)
+	return base == plainTextStyle || base == twin.StyleDefault
+}
+
+// True if style is plain text with nothing but bold added
+func isSgrBold(style twin.Style, plainTextStyle twin.Style) bool {
+	return style.HasAttr(twin.AttrBold) &&
+		!style.HasAttr(twin.AttrUnderline) &&
+		isSgrBoldOrUnderline(style, plainTextStyle)
 }
 
 // Consume '_<x<x', where '<' is backspace and the result is a bold underlined 'x'
