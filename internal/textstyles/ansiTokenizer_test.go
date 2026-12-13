@@ -285,6 +285,31 @@ func TestSgrManPageHeadings(t *testing.T) {
 	}
 }
 
+// Themes without a style for man page bold make ManPageBold look just like
+// plain text. Plain lines must still not become headings.
+func TestSgrManPageHeadingsWithPlainBold(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageBold = twin.StyleDefault
+	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(5))
+
+	manPage := Styling{ManPage: true}
+
+	for _, notHeading := range []string{"====", "1234", "LS(1)"} {
+		t.Run(notHeading, func(t *testing.T) {
+			for _, cell := range StyledRunesFromString(manPage, notHeading, nil, 0).StyledRunes {
+				assert.Assert(t, cell.Style != ManPageHeading, "%q", cell.Rune)
+			}
+		})
+	}
+
+	cells := StyledRunesFromString(manPage, "\x1b[1mNAME\x1b[0m", nil, 0).StyledRunes
+	assert.Equal(t, len(cells), 4)
+	for _, cell := range cells {
+		assert.Equal(t, cell.Style, ManPageHeading, "%q", cell.Rune)
+	}
+}
+
 func TestManPageHeadings(t *testing.T) {
 	// Set a marker style we can recognize and test for
 	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(2))
