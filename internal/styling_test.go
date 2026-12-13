@@ -111,5 +111,34 @@ func TestManPageLinkStyle(t *testing.T) {
 			consumeLessTermcapEnvs(nil, greenTags, formatters.TTY16m)
 			assert.Assert(t, textstyles.ManPageLink == nil)
 		})
+
+		t.Run("Invalid "+env, func(t *testing.T) {
+			isolateStyles(t)
+			t.Setenv(env, "garbage")
+			consumeLessTermcapEnvs(nil, greenTags, formatters.TTY16m)
+			assert.Assert(t, textstyles.ManPageLink != nil)
+			assert.Equal(t, *textstyles.ManPageLink, green)
+		})
 	}
+}
+
+// Invalid LESS_TERMCAP_xx values are ignored, as if they weren't set
+func TestInvalidLessTermcapFallsBackToTheme(t *testing.T) {
+	isolateStyles(t)
+
+	redText := chroma.MustNewStyle("red-text", chroma.StyleEntries{
+		chroma.Text: "#ff0000",
+	})
+	red := twin.StyleDefault.WithForeground(twin.NewColor24Bit(0xff, 0, 0))
+
+	t.Setenv("LESS_TERMCAP_md", "garbage")
+	t.Setenv("LESS_TERMCAP_us", "garbage")
+	t.Setenv("LESS_TERMCAP_so", "garbage")
+
+	consumeLessTermcapEnvs(nil, redText, formatters.TTY16m)
+
+	assert.Equal(t, textstyles.ManPageBold, red.WithAttr(twin.AttrBold))
+	assert.Equal(t, textstyles.ManPageUnderline, red.WithAttr(twin.AttrUnderline))
+	assert.Equal(t, textstyles.ManPageHeading, red.WithAttr(twin.AttrBold))
+	assert.Assert(t, theme.standout == nil)
 }
