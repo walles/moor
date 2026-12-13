@@ -45,6 +45,9 @@ func ResetManPageStyles() {
 type Styling struct {
 	// How text without any formatting of its own is styled
 	PlainText twin.Style
+
+	// True if the input is a man page
+	ManPage bool
 }
 
 // This is what less (version 581.2 on macOS) defaults to

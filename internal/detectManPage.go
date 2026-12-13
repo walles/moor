@@ -1,21 +1,17 @@
 package internal
 
-import (
-	"github.com/walles/moor/v2/internal/linemetadata"
-)
-
-// How many lines from the top we look for man page formatting. A man page opens
-// with a title line and a blank line, and its first formatted line can be a few
-// paragraphs down; across 14801 man pages from /usr/share/man and Homebrew the
-// deepest was line 13, and looking further found no additional man pages.
-const manPageDetectionLines = 14
-
+// Whether the input in the current view looks like a man page. Looks at the
+// input even while the help text is showing.
 func (p *Pager) haveLoadedManPage() bool {
-	reader := p.Reader()
-	for _, line := range reader.GetLines(linemetadata.Index{}, manPageDetectionLines).Lines {
-		if line.Line.HasManPageFormatting() || line.Line.IsManPageTitleLine() {
-			return true
-		}
+	if p.currentView >= len(p.views) {
+		// Some tests set up a pager without any views
+		return false
 	}
-	return false
+
+	currentReader := p.views[p.currentView].reader
+	if currentReader == nil {
+		return false
+	}
+
+	return currentReader.IsManPage()
 }

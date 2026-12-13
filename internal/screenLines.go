@@ -236,10 +236,15 @@ func (p *Pager) renderLine(line reader.NumberedLine, numberPrefixLength int, hig
 	if p.WrapLongLines && p.Width > 0 && p.Width < width {
 		width = p.Width
 	}
+	styling := textstyles.Styling{
+		PlainText: theme.plainText,
+		ManPage:   !p.isShowingHelp && p.haveLoadedManPage(),
+	}
+
 	var wrapped []textstyles.StyledRunesWithTrailer
 	var highlighted textstyles.StyledRunesWithTrailer
 	if p.WrapLongLines {
-		highlighted = line.HighlightedTokens(textstyles.Styling{PlainText: theme.plainText}, theme.searchHit, p.search, 0)
+		highlighted = line.HighlightedTokens(styling, theme.searchHit, p.search, 0)
 
 		wrapped = wrapLine(width-numberPrefixLength, highlighted.StyledRunes)
 	} else {
@@ -250,7 +255,7 @@ func (p *Pager) renderLine(line reader.NumberedLine, numberPrefixLength int, hig
 		//
 		// This is a huge performance gain when dealing with files with
 		// extremeny long lines: https://github.com/walles/moor/issues/358
-		highlighted = line.HighlightedTokens(textstyles.Styling{PlainText: theme.plainText}, theme.searchHit, p.search, width+p.leftColumnZeroBased+1+p.SideScrollAmount)
+		highlighted = line.HighlightedTokens(styling, theme.searchHit, p.search, width+p.leftColumnZeroBased+1+p.SideScrollAmount)
 
 		// All on one line
 		wrapped = []textstyles.StyledRunesWithTrailer{{
