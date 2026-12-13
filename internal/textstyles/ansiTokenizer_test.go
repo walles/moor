@@ -241,6 +241,50 @@ func TestSgrManPages(t *testing.T) {
 	}
 }
 
+// Headings in Linux man pages are bold with SGR. Escape sequences taken from
+// "MAN_KEEP_FORMATTING=1 man ls" and translated man pages.
+func TestSgrManPageHeadings(t *testing.T) {
+	defer ResetManPageStyles()
+
+	// Marker styles we can recognize and test for
+	ManPageBold = twin.StyleDefault.WithForeground(twin.NewColor16(2))
+	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(5))
+
+	manPage := Styling{ManPage: true}
+
+	for _, heading := range []string{
+		"\x1b[1mNAME\x1b[0m",
+		"\x1b[1mSEE ALSO\x1b[0m",
+		"\x1b[1m名前\x1b[0m",
+		"\x1b[1mІМʼЯ\x1b[0m",
+	} {
+		t.Run(heading, func(t *testing.T) {
+			cells := StyledRunesFromString(manPage, heading, nil, 0).StyledRunes
+			assert.Assert(t, len(cells) > 0)
+			for _, cell := range cells {
+				assert.Equal(t, cell.Style, ManPageHeading, "%q", cell.Rune)
+			}
+		})
+	}
+
+	for _, notHeading := range []struct {
+		name    string
+		styling Styling
+		input   string
+	}{
+		{"Not ALL CAPS", manPage, "\x1b[1mName\x1b[0m"},
+		{"Indented", manPage, "   \x1b[1mNAME\x1b[0m"},
+		{"Not all bold", manPage, "\x1b[1mNAME\x1b[0m X"},
+		{"Not a man page", Styling{}, "\x1b[1mNAME\x1b[0m"},
+	} {
+		t.Run(notHeading.name, func(t *testing.T) {
+			for _, cell := range StyledRunesFromString(notHeading.styling, notHeading.input, nil, 0).StyledRunes {
+				assert.Assert(t, cell.Style != ManPageHeading, "%q", cell.Rune)
+			}
+		})
+	}
+}
+
 func TestManPageHeadings(t *testing.T) {
 	// Set a marker style we can recognize and test for
 	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(2))
