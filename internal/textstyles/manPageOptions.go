@@ -87,9 +87,11 @@ func isLetterOrDigit(char rune) bool {
 }
 
 // Options come after whitespace, or after punctuation like in "[-f]",
-// "-a|--all", "-U/--user", "(-v)" or "'-o loop'"
+// "-a|--all", "-U/--user", "(-v)" or "'-o loop'". Translated man pages add
+// quotes like in "„--man“", "«--profile»" and Swedish "”-F”", and CJK
+// punctuation like in "-w、-W".
 func canPrecedeOption(char rune) bool {
-	return unicode.IsSpace(char) || strings.ContainsRune("[(|,/{<\"'`“‘", char)
+	return unicode.IsSpace(char) || strings.ContainsRune("[(|,/{<\"'`“‘„«”、。", char)
 }
 
 // True if style is how man page bold or underlined text looks, maybe
