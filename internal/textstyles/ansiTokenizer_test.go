@@ -314,7 +314,7 @@ func TestSgrManPageHeadingsWithPlainBold(t *testing.T) {
 func manPageLinks(cells []CellWithMetadata) string {
 	text := []rune{}
 	for _, cell := range cells {
-		if ManPageLink != nil && cell.Style == *ManPageLink {
+		if ManPageLink != nil && cell.Style.WithHyperlink(nil) == *ManPageLink {
 			text = append(text, cell.Rune)
 		} else {
 			text = append(text, ' ')
@@ -368,19 +368,46 @@ func TestManPageCrossReferences(t *testing.T) {
 	}
 }
 
-// Cross-references that already are hyperlinks, from groff(7), keep their
-// style and their hyperlink
+// Cross-references that already are hyperlinks, from groff(7), get the link
+// style and keep their hyperlink
 func TestManPageCrossReferenceHyperlinks(t *testing.T) {
 	defer ResetManPageStyles()
 
+	ManPageUnderline = twin.StyleDefault.WithForeground(twin.NewColor16(3))
 	ManPageLink = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(6)))
 
 	input := "see \x1b]8;;man:troff(1)\x1b\\\x1b[4mtroff\x1b[24m(1)\x1b]8;;\x1b\\ now"
 	cells := StyledRunesFromString(Styling{ManPage: true}, input, nil, 0).StyledRunes
-	assert.Equal(t, manPageLinks(cells), "")
-	assert.Equal(t, cells[4].Rune, 't')
-	expected := ManPageUnderline.WithHyperlink(ptr.To("man:troff(1)"))
-	assert.Assert(t, cells[4].Style.Equal(expected), "%v", cells[4].Style)
+	assert.Equal(t, manPageLinks(cells), "troff(1)")
+	for _, cell := range cells[4:12] {
+		url := cell.Style.HyperlinkURL()
+		assert.Assert(t, url != nil && *url == "man:troff(1)", "%q", cell.Rune)
+	}
+}
+
+// Hyperlinked man page text gets the man page styles, and keeps its hyperlink
+func TestSgrManPageHyperlinks(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageBold = twin.StyleDefault.WithForeground(twin.NewColor16(2))
+	ManPageUnderline = twin.StyleDefault.WithForeground(twin.NewColor16(3))
+
+	url := "https://example.com/"
+	for _, tc := range []struct {
+		name     string
+		input    string
+		expected twin.Style
+	}{
+		{"Bold", "\x1b]8;;" + url + "\x1b\\\x1b[1mb\x1b[22m\x1b]8;;\x1b\\", ManPageBold},
+		{"Underline", "\x1b]8;;" + url + "\x1b\\\x1b[4mb\x1b[24m\x1b]8;;\x1b\\", ManPageUnderline},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cells := StyledRunesFromString(Styling{ManPage: true}, tc.input, nil, 0).StyledRunes
+			assert.Equal(t, len(cells), 1)
+			expected := tc.expected.WithHyperlink(&url)
+			assert.Assert(t, cells[0].Style.Equal(expected), "%v", cells[0].Style)
+		})
+	}
 }
 
 // With no link style, cross-references keep the bold or underline groff gave
