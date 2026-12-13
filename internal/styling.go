@@ -98,7 +98,7 @@ func twinStyleFromChroma(
 	}
 
 	formatted := stringBuilder.String()
-	cells := textstyles.StyledRunesFromString(twin.StyleDefault, formatted, nil, 0).StyledRunes
+	cells := textstyles.StyledRunesFromString(textstyles.Styling{}, formatted, nil, 0).StyledRunes
 	if len(cells) != 1 {
 		log.Warnf("Chroma formatter didn't return exactly one cell: %#v", cells)
 		return nil
@@ -318,7 +318,7 @@ func TermcapToStyle(termcap string) (twin.Style, error) {
 	termcap = strings.ReplaceAll(termcap, "ESC", "\x1b")
 
 	// Add a character to be sure we have one to take the format from
-	cells := textstyles.StyledRunesFromString(twin.StyleDefault, termcap+"x", nil, 0).StyledRunes
+	cells := textstyles.StyledRunesFromString(textstyles.Styling{}, termcap+"x", nil, 0).StyledRunes
 	if len(cells) != 1 {
 		return twin.StyleDefault, fmt.Errorf("Expected styling only and no text")
 	}

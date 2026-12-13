@@ -95,7 +95,7 @@ func (p *Pager) renderIntoCells(spinner string) int {
 		// This happens when we're done
 		eofSpinner = "---"
 	}
-	spinnerLine := textstyles.StyledRunesFromString(theme.statusbar, eofSpinner, nil, 0).StyledRunes
+	spinnerLine := textstyles.StyledRunesFromString(textstyles.Styling{PlainText: theme.statusbar}, eofSpinner, nil, 0).StyledRunes
 	column := 0
 	for _, cell := range spinnerLine {
 		column += p.screen.SetCell(column, lastUpdatedScreenLineNumber+1, cell.ToStyledRune())
@@ -239,7 +239,7 @@ func (p *Pager) renderLine(line reader.NumberedLine, numberPrefixLength int, hig
 	var wrapped []textstyles.StyledRunesWithTrailer
 	var highlighted textstyles.StyledRunesWithTrailer
 	if p.WrapLongLines {
-		highlighted = line.HighlightedTokens(theme.plainText, theme.searchHit, p.search, 0)
+		highlighted = line.HighlightedTokens(textstyles.Styling{PlainText: theme.plainText}, theme.searchHit, p.search, 0)
 
 		wrapped = wrapLine(width-numberPrefixLength, highlighted.StyledRunes)
 	} else {
@@ -250,7 +250,7 @@ func (p *Pager) renderLine(line reader.NumberedLine, numberPrefixLength int, hig
 		//
 		// This is a huge performance gain when dealing with files with
 		// extremeny long lines: https://github.com/walles/moor/issues/358
-		highlighted = line.HighlightedTokens(theme.plainText, theme.searchHit, p.search, width+p.leftColumnZeroBased+1+p.SideScrollAmount)
+		highlighted = line.HighlightedTokens(textstyles.Styling{PlainText: theme.plainText}, theme.searchHit, p.search, width+p.leftColumnZeroBased+1+p.SideScrollAmount)
 
 		// All on one line
 		wrapped = []textstyles.StyledRunesWithTrailer{{

@@ -6,13 +6,12 @@ import (
 	"gotest.tools/v3/assert"
 
 	"github.com/walles/moor/v2/internal/textstyles"
-	"github.com/walles/twin"
 
 	log "github.com/sirupsen/logrus"
 )
 
 func tokenize(input string) []textstyles.CellWithMetadata {
-	return textstyles.StyledRunesFromString(twin.StyleDefault, input, nil, 0).StyledRunes
+	return textstyles.StyledRunesFromString(textstyles.Styling{}, input, nil, 0).StyledRunes
 }
 
 func rowsToString(cellLines []textstyles.CellWithMetadataSlice) string {

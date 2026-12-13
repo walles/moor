@@ -41,6 +41,12 @@ func ResetManPageStyles() {
 	ManPageBold, ManPageUnderline, ManPageHeading = manPageStyleDefaults()
 }
 
+// How to style the text of one input
+type Styling struct {
+	// How text without any formatting of its own is styled
+	PlainText twin.Style
+}
+
 // This is what less (version 581.2 on macOS) defaults to
 var TabSize = 8
 
@@ -140,7 +146,7 @@ func StripFormatting(s string, lineIndex linemetadata.Index) string {
 // With a limit set, the returned Trailer is only accurate if fewer than
 // maxCellsCount cells came back. A full result fills the row, so there is
 // nothing left for the trailer to paint.
-func StyledRunesFromString(plainTextStyle twin.Style, s string, lineIndex *linemetadata.Index, maxCellsCount int) StyledRunesWithTrailer {
+func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.Index, maxCellsCount int) StyledRunesWithTrailer {
 	manPageHeading := manPageHeadingFromString(s)
 	if manPageHeading != nil {
 		return *manPageHeading
@@ -155,7 +161,7 @@ func StyledRunesFromString(plainTextStyle twin.Style, s string, lineIndex *linem
 	// Specs: https://en.wikipedia.org/wiki/ANSI_escape_code#3-bit_and_4-bit
 	styleUnprintable := twin.StyleDefault.WithBackground(twin.NewColor16(1)).WithForeground(twin.NewColor16(7))
 
-	trailer := styledStringsFromString(plainTextStyle, s, lineIndex, maxCellsCount, func(str string, style twin.Style) int {
+	trailer := styledStringsFromString(styling.PlainText, s, lineIndex, maxCellsCount, func(str string, style twin.Style) int {
 		// Ask only for the cells we still have room for
 		remainingCellsCount := 0 // Zero means no limit
 		if maxCellsCount > 0 {
