@@ -40,11 +40,16 @@ func manPageStyleDefaults() (bold twin.Style, underline twin.Style, heading twin
 // styling.go. Nil leaves them styled the way the man page styles them.
 var ManPageLink *twin.Style
 
+// Style for man page options, like "--all". Configured from styling.go. Nil
+// leaves them styled the way the man page styles them.
+var ManPageOption *twin.Style
+
 // ResetManPageStyles restores the man page styles to their defaults. Meant for
 // tests that change them, so that they don't leak into other tests.
 func ResetManPageStyles() {
 	ManPageBold, ManPageUnderline, ManPageHeading = manPageStyleDefaults()
 	ManPageLink = nil
+	ManPageOption = nil
 }
 
 // How to style the text of one input
