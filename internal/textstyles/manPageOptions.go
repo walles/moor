@@ -72,8 +72,8 @@ func optionEnd(cells []CellWithMetadata, start int) int {
 	return i
 }
 
-// Upstream groff 1.23 renders an unescaped "-" as U+2010 HYPHEN, so we accept
-// that as well
+// groff 1.23 renders an unescaped "-" as U+2010 HYPHEN, unless the system
+// maps it back to ASCII like Debian does, so we accept both
 func isDash(char rune) bool {
 	return char == '-' || char == '‐'
 }

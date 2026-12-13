@@ -363,8 +363,9 @@ func TestManPageCrossReferences(t *testing.T) {
 		{"Sentence punctuation", manPage, "(see ls(1)).", "ls(1)"},
 		{"At sign in the name", manPage, "user@.service(5) kitten-@-ls(1)", "user@.service(5)|kitten-@-ls(1)"},
 		{"Section 0 with letters", manPage, "see limits.h(0p)", "limits.h(0p)"},
-		// Upstream groff 1.23 renders unescaped "-" as U+2010 HYPHEN. Debian
-		// maps it back to ASCII in /etc/groff/man.local, others don't.
+		// groff 1.23 renders unescaped "-" as U+2010 HYPHEN. Debian's groff
+		// package maps it back to ASCII in /etc/groff/man.local, others may
+		// not.
 		{"Unicode hyphen", manPage, "see git\u2010log(1)", "git\u2010log(1)"},
 
 		{"Code, number", manPage, "htons(1234); PyList_New(0); bell(007); f(0x10)", ""},
@@ -435,8 +436,9 @@ func TestManPageOptions(t *testing.T) {
 		{"Optional value", manPage, "\x1b[1m--wait[=SECONDS]\x1b[22m", "--wait"},
 		{"Sentence punctuation", manPage, "see \x1b[1m--resizefs.\x1b[22m", "--resizefs"},
 		{"Hyperlinked", manPage, "\x1b]8;;https://example.com/\x1b\\\x1b[1m--all\x1b[22m\x1b]8;;\x1b\\", "--all"},
-		// Upstream groff 1.23 renders unescaped "-" as U+2010 HYPHEN. Debian
-		// maps it back to ASCII in /etc/groff/man.local, others don't.
+		// groff 1.23 renders unescaped "-" as U+2010 HYPHEN. Debian's groff
+		// package maps it back to ASCII in /etc/groff/man.local, others may
+		// not.
 		{"Unicode hyphens", manPage, "\x1b[1m\u2010\u2010no\u2010group\x1b[22m", "\u2010\u2010no\u2010group"},
 
 		{"Plain", manPage, "zstd -9 or ls --long", ""},

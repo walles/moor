@@ -107,8 +107,8 @@ func crossReferenceNameStart(cells []CellWithMetadata, open int) int {
 // Page names can be like "systemd.unit", "git-log", "c++filt", "Dpkg::Path" or
 // "user@.service".
 //
-// Upstream groff 1.23 renders an unescaped "-" as U+2010 HYPHEN, so we accept
-// that as well.
+// groff 1.23 renders an unescaped "-" as U+2010 HYPHEN, unless the system
+// maps it back to ASCII like Debian does, so we accept both.
 func isPageNameRune(char rune) bool {
 	if unicode.IsLetter(char) || unicode.IsDigit(char) {
 		return true
