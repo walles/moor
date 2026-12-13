@@ -274,6 +274,8 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 		for i := range cells {
 			cells[i].Style = ManPageHeading
 		}
+	} else if styling.ManPage {
+		styleManPageCrossReferences(cells, styling.PlainText)
 	}
 
 	return StyledRunesWithTrailer{

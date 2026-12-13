@@ -172,6 +172,21 @@ func consumeLessTermcapEnvs(terminalBackground *twin.Color, chromaStyle *chroma.
 		manPageStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.GenericUnderline, twin.AttrUnderline),
 	)
 
+	// People who set LESS_TERMCAP_md or LESS_TERMCAP_us expect moor to color
+	// man pages like less does, and less doesn't style cross-references
+	textstyles.ManPageLink = nil
+	if os.Getenv("LESS_TERMCAP_md") != "" || os.Getenv("LESS_TERMCAP_us") != "" {
+		log.Trace("Man page link style left unset because of LESS_TERMCAP_md / LESS_TERMCAP_us")
+	} else {
+		// Chroma's Markdown lexer uses NameTag for link text
+		textstyles.ManPageLink = twinStyleFromChroma(terminalBackground, chromaStyle, chromaFormatter, chroma.NameTag, true)
+		if textstyles.ManPageLink == nil {
+			log.Trace("Man page link style left unset, Chroma style has none")
+		} else {
+			log.Trace("Man page link style set from Chroma: ", *textstyles.ManPageLink)
+		}
+	}
+
 	// Since theme.standout defaults to nil we can't just pass it to setStyle().
 	// Instead we give it special treatment here and set it only if its
 	// environment variable is set.
