@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/walles/twin"
 
@@ -250,6 +251,15 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 		return len(cells)
 	})
 
+	// A full result may have been cut short, so we can't tell whether the rest
+	// of the line would still be a heading
+	complete := maxCellsCount == 0 || len(cells) < maxCellsCount
+	if styling.ManPage && complete && isManPageHeadingCells(cells) {
+		for i := range cells {
+			cells[i].Style = ManPageHeading
+		}
+	}
+
 	return StyledRunesWithTrailer{
 		StyledRunes: cells,
 		Trailer:     trailer,
@@ -292,6 +302,26 @@ func consumeEmboldened(runes *lazyRunes, consume func(*lazyRunes) *twin.StyledRu
 
 		*runes = probe
 	}
+}
+
+// Like parseManPageHeading(), but for cells already styled from SGR. A heading
+// starts at the first column, its non-space cells are all ManPageBold, and it
+// has no lowercase letters.
+func isManPageHeadingCells(cells []CellWithMetadata) bool {
+	if len(cells) == 0 || unicode.IsSpace(cells[0].Rune) {
+		return false
+	}
+
+	for _, cell := range cells {
+		if unicode.IsSpace(cell.Rune) {
+			continue
+		}
+		if cell.Style != ManPageBold || unicode.IsLower(cell.Rune) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // Merge ManPageUnderline attributes into ManPageBold to form boldUnderline.
