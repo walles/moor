@@ -27,6 +27,17 @@ func TestIsManPageHeading(t *testing.T) {
 	assert.Assert(t, !isManPageHeading(" \b "), "Headings do not start with space")
 }
 
+// Headings from translated man pages, in scripts without upper and lower case.
+// Byte sequences taken from GROFF_NO_SGR=1 renderings of apropos(1).
+func TestIsManPageHeading_Caseless(t *testing.T) {
+	assert.Assert(t, isManPageHeading("名\b名前\b前"), "Japanese")
+	assert.Assert(t, isManPageHeading("名\b名称\b称"), "Chinese")
+	assert.Assert(t, isManPageHeading("이\b이름\b름"), "Korean")
+	assert.Assert(t, isManPageHeading("І\bІМ\bМʼ\bʼЯ\bЯ"), "Ukrainian, with a modifier letter apostrophe")
+
+	assert.Assert(t, !isManPageHeading("І\bІм\bм"), "Not ALL CAPS")
+}
+
 func TestManPageHeadingFromString_NotBoldSpace(t *testing.T) {
 	// Set a marker style we can recognize and test for
 	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(2))
