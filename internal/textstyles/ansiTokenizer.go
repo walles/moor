@@ -272,7 +272,7 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 	complete := maxCellsCount == 0 || len(cells) < maxCellsCount
 	if styling.ManPage && complete && allTextIsBold && isManPageHeadingCells(cells) {
 		for i := range cells {
-			cells[i].Style = ManPageHeading
+			cells[i].Style = ManPageHeading.WithHyperlink(cells[i].Style.HyperlinkURL())
 		}
 	} else if styling.ManPage {
 		styleManPageCrossReferences(cells, styling.PlainText)

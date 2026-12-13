@@ -9,7 +9,8 @@ import (
 // Style man page cross-references, like "ls(1)", as ManPageLink.
 //
 // A cross-reference is a name followed by a section: one digit 1-9, then
-// optionally letters, as in "openssl(1SSL)". groff may make the name or the
+// optionally letters, as in "openssl(1SSL)". Or 0 followed by letters, as in
+// "limits.h(0p)"; a bare 0 is more likely code, like "PyList_New(0)". groff may make the name or the
 // section bold or underlined, or neither, so this goes by the text only.
 //
 // Hyperlinks are kept. Cross-references with any other styling, like a color,
@@ -55,13 +56,19 @@ func styleManPageCrossReferences(cells []CellWithMetadata, plainText twin.Style)
 // section number is in between. Otherwise -1.
 func crossReferenceSectionEnd(cells []CellWithMetadata, open int) int {
 	i := open + 1
-	if i >= len(cells) || cells[i].Rune < '1' || cells[i].Rune > '9' {
+	if i >= len(cells) || cells[i].Rune < '0' || cells[i].Rune > '9' {
 		return -1
 	}
+	sectionZero := cells[i].Rune == '0'
 	i++
 
+	lettersStart := i
 	for i < len(cells) && isAsciiLetter(cells[i].Rune) {
 		i++
+	}
+
+	if sectionZero && i == lettersStart {
+		return -1
 	}
 
 	if i >= len(cells) || cells[i].Rune != ')' {
@@ -97,8 +104,8 @@ func crossReferenceNameStart(cells []CellWithMetadata, open int) int {
 	return start
 }
 
-// Page names can be like "systemd.unit", "git-log", "c++filt" or
-// "Dpkg::Path".
+// Page names can be like "systemd.unit", "git-log", "c++filt", "Dpkg::Path" or
+// "user@.service".
 //
 // Upstream groff 1.23 renders an unescaped "-" as U+2010 HYPHEN, so we accept
 // that as well.
@@ -108,7 +115,7 @@ func isPageNameRune(char rune) bool {
 	}
 
 	switch char {
-	case '_', '.', '+', ':', '-', '\u2010':
+	case '_', '.', '+', ':', '-', '@', '\u2010':
 		return true
 	}
 
@@ -120,10 +127,15 @@ func isAsciiLetter(char rune) bool {
 }
 
 // True if style is how man page text without colors looks: plain, bold,
-// underlined or both, maybe hyperlinked
+// underlined or both, maybe hyperlinked.
+//
+// Like isSgrBoldOrUnderline(), this accepts twin.StyleDefault as plain. An SGR
+// reset inside a hyperlink gives us twin.StyleDefault with that hyperlink, and
+// that isn't turned into plainText.
 func isManPageTextStyle(style twin.Style, plainText twin.Style) bool {
 	style = style.WithHyperlink(nil)
 	return style == plainText ||
+		style == twin.StyleDefault ||
 		style == ManPageBold ||
 		style == ManPageUnderline ||
 		style == manPageBoldUnderline()
