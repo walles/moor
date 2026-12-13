@@ -204,6 +204,43 @@ func TestManPages(t *testing.T) {
 	assert.Equal(t, tokens[2], CellWithMetadata{Rune: 'b', Style: twin.StyleDefault})
 }
 
+// Linux man pages come with SGR bold and underline rather than backspace
+// overstrike. On man pages, those get the man page styles. Escape sequences
+// taken from "MAN_KEEP_FORMATTING=1 man ls".
+func TestSgrManPages(t *testing.T) {
+	defer ResetManPageStyles()
+
+	// Marker styles we can recognize and test for
+	ManPageBold = twin.StyleDefault.WithForeground(twin.NewColor16(2))
+	ManPageUnderline = twin.StyleDefault.WithForeground(twin.NewColor16(3)).WithAttr(twin.AttrUnderline)
+
+	plainText := twin.StyleDefault.WithForeground(twin.NewColor16(7))
+	manPage := Styling{PlainText: plainText, ManPage: true}
+	blue := twin.StyleDefault.WithForeground(twin.NewColor16(4))
+
+	for _, tc := range []struct {
+		name    string
+		styling Styling
+		input   string
+		middle  twin.Style // Expected style of the "b" in the middle
+	}{
+		{"Bold", manPage, "a\x1b[1mb\x1b[22mc", ManPageBold},
+		{"Underline", manPage, "a\x1b[4mb\x1b[24mc", ManPageUnderline},
+		{"Bold underline, merged like for overstrike", manPage, "a\x1b[1m\x1b[4mb\x1b[0mc", ManPageBold.WithAttr(twin.AttrUnderline)},
+		{"Bold right after a reset", manPage, "a\x1b[0;1mb\x1b[0mc", ManPageBold},
+		{"Colors are left alone", manPage, "a\x1b[34mb\x1b[0mc", blue},
+		{"Not a man page, bold stays bold", Styling{PlainText: plainText}, "a\x1b[1mb\x1b[22mc", plainText.WithAttr(twin.AttrBold)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cells := StyledRunesFromString(tc.styling, tc.input, nil, 0).StyledRunes
+			assert.Equal(t, len(cells), 3)
+			assert.Equal(t, cells[0], CellWithMetadata{Rune: 'a', Style: plainText})
+			assert.Equal(t, cells[1], CellWithMetadata{Rune: 'b', Style: tc.middle})
+			assert.Equal(t, cells[2], CellWithMetadata{Rune: 'c', Style: plainText})
+		})
+	}
+}
+
 func TestManPageHeadings(t *testing.T) {
 	// Set a marker style we can recognize and test for
 	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(2))
