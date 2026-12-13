@@ -351,11 +351,13 @@ func TestManPageCrossReferences(t *testing.T) {
 		{"Punctuation in the name", manPage, "systemd.unit(5) git-log(1) c++filt(1) Dpkg::Path(3perl)",
 			"systemd.unit(5)|git-log(1)|c++filt(1)|Dpkg::Path(3perl)"},
 		{"Sentence punctuation", manPage, "(see ls(1)).", "ls(1)"},
+		{"At sign in the name", manPage, "user@.service(5) kitten-@-ls(1)", "user@.service(5)|kitten-@-ls(1)"},
+		{"Section 0 with letters", manPage, "see limits.h(0p)", "limits.h(0p)"},
 		// Upstream groff 1.23 renders unescaped "-" as U+2010 HYPHEN. Debian
 		// maps it back to ASCII in /etc/groff/man.local, others don't.
 		{"Unicode hyphen", manPage, "see git\u2010log(1)", "git\u2010log(1)"},
 
-		{"Code, number", manPage, "htons(1234); PyList_New(0); bell(007)", ""},
+		{"Code, number", manPage, "htons(1234); PyList_New(0); bell(007); f(0x10)", ""},
 		{"Not a section", manPage, "\x1b[1mfile\x1b[22m(s)", ""},
 		{"Path", manPage, "/usr/bin/ls(1)", ""},
 		{"Not a man page", Styling{}, "see ls(1) now", ""},
@@ -407,6 +409,34 @@ func TestSgrManPageHyperlinks(t *testing.T) {
 			expected := tc.expected.WithHyperlink(&url)
 			assert.Assert(t, cells[0].Style.Equal(expected), "%v", cells[0].Style)
 		})
+	}
+}
+
+// An SGR reset inside a hyperlink gives twin.StyleDefault with that hyperlink,
+// rather than the plain text style. That is still plain man page text.
+func TestManPageCrossReferencesAfterResetInHyperlink(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageLink = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(6)))
+
+	plainText := twin.StyleDefault.WithForeground(twin.NewColor16(7))
+	input := "see \x1b]8;;man:ls(1)\x1b\\\x1b[1mls\x1b[0m(1)\x1b]8;;\x1b\\"
+	cells := StyledRunesFromString(Styling{PlainText: plainText, ManPage: true}, input, nil, 0).StyledRunes
+	assert.Equal(t, manPageLinks(cells), "ls(1)")
+}
+
+// Hyperlinked man page headings keep their hyperlinks
+func TestSgrManPageHeadingHyperlinks(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(5))
+
+	url := "https://example.com/"
+	input := "\x1b]8;;" + url + "\x1b\\\x1b[1mNAME\x1b[22m\x1b]8;;\x1b\\"
+	cells := StyledRunesFromString(Styling{ManPage: true}, input, nil, 0).StyledRunes
+	assert.Equal(t, len(cells), 4)
+	for _, cell := range cells {
+		assert.Assert(t, cell.Style.Equal(ManPageHeading.WithHyperlink(&url)), "%q: %v", cell.Rune, cell.Style)
 	}
 }
 
