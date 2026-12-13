@@ -351,6 +351,9 @@ func TestManPageCrossReferences(t *testing.T) {
 		{"Punctuation in the name", manPage, "systemd.unit(5) git-log(1) c++filt(1) Dpkg::Path(3perl)",
 			"systemd.unit(5)|git-log(1)|c++filt(1)|Dpkg::Path(3perl)"},
 		{"Sentence punctuation", manPage, "(see ls(1)).", "ls(1)"},
+		// Upstream groff 1.23 renders unescaped "-" as U+2010 HYPHEN. Debian
+		// maps it back to ASCII in /etc/groff/man.local, others don't.
+		{"Unicode hyphen", manPage, "see git\u2010log(1)", "git\u2010log(1)"},
 
 		{"Code, number", manPage, "htons(1234); PyList_New(0); bell(007)", ""},
 		{"Not a section", manPage, "\x1b[1mfile\x1b[22m(s)", ""},
