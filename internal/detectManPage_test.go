@@ -87,30 +87,3 @@ func TestDetectManPageIgnoresUnformattedText(t *testing.T) {
 	pager := pagerForManPageDetection(t, strings.Repeat("unformatted\n", 100))
 	assert.Assert(t, !pager.haveLoadedManPage())
 }
-
-// Man page detection runs on the UI goroutine every time the reader reports
-// progress, so it must not scan the whole line. Performance sensitive.
-//
-// To run:
-//
-//	go test -bench=BenchmarkDetectManPage -benchmem ./internal/
-//
-// Ref: https://github.com/walles/moor/issues/358
-func BenchmarkDetectManPage(b *testing.B) {
-	log.SetLevel(log.WarnLevel)
-
-	const megabytes = 5
-	builder := strings.Builder{}
-	for builder.Len() < megabytes*1024*1024 {
-		builder.WriteString("Romani ite domum. ")
-	}
-	b.SetBytes(int64(builder.Len()))
-
-	pager := pagerForManPageDetection(b, builder.String())
-
-	pager.haveLoadedManPage() // Warm up
-
-	for b.Loop() {
-		pager.haveLoadedManPage()
-	}
-}
