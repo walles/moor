@@ -81,3 +81,35 @@ func TestManPageStylesFromThemeWithoutThem(t *testing.T) {
 	assert.Equal(t, textstyles.ManPageUnderline, red.WithAttr(twin.AttrUnderline))
 	assert.Equal(t, textstyles.ManPageHeading, red.WithAttr(twin.AttrBold))
 }
+
+// Man page cross-references get the theme's NameTag style
+func TestManPageLinkStyle(t *testing.T) {
+	greenTags := chroma.MustNewStyle("green-tags", chroma.StyleEntries{
+		chroma.NameTag: "#00ff00",
+	})
+	green := twin.StyleDefault.WithForeground(twin.NewColor24Bit(0, 0xff, 0))
+
+	t.Run("From the theme", func(t *testing.T) {
+		isolateStyles(t)
+		consumeLessTermcapEnvs(nil, greenTags, formatters.TTY16m)
+		assert.Assert(t, textstyles.ManPageLink != nil)
+		assert.Equal(t, *textstyles.ManPageLink, green)
+	})
+
+	// Then the man page styles cross-references the way it wants
+	t.Run("Theme without NameTag", func(t *testing.T) {
+		isolateStyles(t)
+		consumeLessTermcapEnvs(nil, colorlessChromaStyle, formatters.TTY16m)
+		assert.Assert(t, textstyles.ManPageLink == nil)
+	})
+
+	// People who set these expect moor to color man pages like less does
+	for _, env := range []string{"LESS_TERMCAP_md", "LESS_TERMCAP_us"} {
+		t.Run(env, func(t *testing.T) {
+			isolateStyles(t)
+			t.Setenv(env, "\x1b[1;31m")
+			consumeLessTermcapEnvs(nil, greenTags, formatters.TTY16m)
+			assert.Assert(t, textstyles.ManPageLink == nil)
+		})
+	}
+}

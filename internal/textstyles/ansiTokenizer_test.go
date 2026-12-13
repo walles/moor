@@ -310,6 +310,90 @@ func TestSgrManPageHeadingsWithPlainBold(t *testing.T) {
 	}
 }
 
+// The runs of cells styled as ManPageLink, separated by "|"
+func manPageLinks(cells []CellWithMetadata) string {
+	text := []rune{}
+	for _, cell := range cells {
+		if ManPageLink != nil && cell.Style == *ManPageLink {
+			text = append(text, cell.Rune)
+		} else {
+			text = append(text, ' ')
+		}
+	}
+	return strings.Join(strings.Fields(string(text)), "|")
+}
+
+// Cross-references like "ls(1)". Escape sequences taken from "man -l" output,
+// see analyze-detection.py in issue #485.
+func TestManPageCrossReferences(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageBold = twin.StyleDefault.WithForeground(twin.NewColor16(2))
+	ManPageUnderline = twin.StyleDefault.WithForeground(twin.NewColor16(3))
+	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(5))
+	ManPageLink = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(6)))
+
+	manPage := Styling{ManPage: true}
+
+	for _, tc := range []struct {
+		name    string
+		styling Styling
+		input   string
+		links   string
+	}{
+		{"Bold name", manPage, "see \x1b[1mls\x1b[22m(1) now", "ls(1)"},
+		{"Bold section", manPage, "see \x1b[1mls(1)\x1b[22m now", "ls(1)"},
+		{"Plain", manPage, "see ls(1) now", "ls(1)"},
+		{"Underlined name", manPage, "see \x1b[4mxauth\x1b[24m(1)", "xauth(1)"},
+		{"Overstrike", manPage, "see l\bls\bs(1)", "ls(1)"},
+		{"Several", manPage, "\x1b[1mcpio\x1b[22m(1), \x1b[1mtar\x1b[22m(1)", "cpio(1)|tar(1)"},
+		{"Section with letters", manPage, "openssl(1SSL) and tparm(3NCURSES)", "openssl(1SSL)|tparm(3NCURSES)"},
+		{"Punctuation in the name", manPage, "systemd.unit(5) git-log(1) c++filt(1) Dpkg::Path(3perl)",
+			"systemd.unit(5)|git-log(1)|c++filt(1)|Dpkg::Path(3perl)"},
+		{"Sentence punctuation", manPage, "(see ls(1)).", "ls(1)"},
+
+		{"Code, number", manPage, "htons(1234); PyList_New(0); bell(007)", ""},
+		{"Not a section", manPage, "\x1b[1mfile\x1b[22m(s)", ""},
+		{"Path", manPage, "/usr/bin/ls(1)", ""},
+		{"Not a man page", Styling{}, "see ls(1) now", ""},
+		{"Heading wins", manPage, "\x1b[1mLS(1)\x1b[0m", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cells := StyledRunesFromString(tc.styling, tc.input, nil, 0).StyledRunes
+			assert.Equal(t, manPageLinks(cells), tc.links)
+		})
+	}
+}
+
+// Cross-references that already are hyperlinks, from groff(7), keep their
+// style and their hyperlink
+func TestManPageCrossReferenceHyperlinks(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageLink = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(6)))
+
+	input := "see \x1b]8;;man:troff(1)\x1b\\\x1b[4mtroff\x1b[24m(1)\x1b]8;;\x1b\\ now"
+	cells := StyledRunesFromString(Styling{ManPage: true}, input, nil, 0).StyledRunes
+	assert.Equal(t, manPageLinks(cells), "")
+	assert.Equal(t, cells[4].Rune, 't')
+	expected := ManPageUnderline.WithHyperlink(ptr.To("man:troff(1)"))
+	assert.Assert(t, cells[4].Style.Equal(expected), "%v", cells[4].Style)
+}
+
+// With no link style, cross-references keep the bold or underline groff gave
+// them
+func TestManPageCrossReferencesUnstyled(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageBold = twin.StyleDefault.WithForeground(twin.NewColor16(2))
+	ManPageLink = nil
+
+	cells := StyledRunesFromString(Styling{ManPage: true}, "\x1b[1mls\x1b[22m(1)", nil, 0).StyledRunes
+	assert.Equal(t, len(cells), 5)
+	assert.Equal(t, cells[0].Style, ManPageBold)
+	assert.Equal(t, cells[2].Style, twin.StyleDefault)
+}
+
 func TestManPageHeadings(t *testing.T) {
 	// Set a marker style we can recognize and test for
 	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(2))
