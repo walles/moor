@@ -36,8 +36,8 @@ func manPageStyleDefaults() (bold twin.Style, underline twin.Style, heading twin
 		twin.StyleDefault.WithAttr(twin.AttrBold)
 }
 
-// Style for man page cross-references, like "ls(1)". Configured from
-// styling.go. With nil, they get no style of their own, and look like any
+// Style for man page cross-references, like "ls(1)", and URLs. Configured
+// from styling.go. With nil, they get no style of their own, and look like any
 // other bold, underlined or plain man page text.
 var ManPageLink *twin.Style
 
@@ -282,6 +282,8 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 			cells[i].Style = ManPageHeading.WithHyperlink(cells[i].Style.HyperlinkURL())
 		}
 	} else if styling.ManPage {
+		// URLs first, the others leave link styled cells alone
+		styleManPageUrls(cells)
 		styleManPageOptions(cells, styling.PlainText)
 		styleManPageCrossReferences(cells, styling.PlainText)
 	}

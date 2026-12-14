@@ -76,7 +76,7 @@ uses the formats declared in these environment variables if present:
 
 With `LESS_TERMCAP_md` or `LESS_TERMCAP_us` set, man pages look like they do
 in `less`: `moor` then skips its own styling of man page elements, like
-cross-references and options.
+cross-references, URLs and options.
 
 In `LESS_TERMCAP_*` values, both actual escape characters and the word `ESC` in
 caps are interpreted as escape characters. Example value: `ESC[1m`.

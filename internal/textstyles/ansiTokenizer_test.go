@@ -398,6 +398,114 @@ func TestManPageCrossReferenceHyperlinks(t *testing.T) {
 	}
 }
 
+// URLs like "https://github.com/walles/moor". Escape sequences taken from
+// "man -l" output, see analyze-detection.py in issue #485.
+func TestManPageUrls(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageBold = twin.StyleDefault.WithForeground(twin.NewColor16(2))
+	ManPageUnderline = twin.StyleDefault.WithForeground(twin.NewColor16(3))
+	ManPageHeading = twin.StyleDefault.WithForeground(twin.NewColor16(5))
+	ManPageLink = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(6)))
+	// Not a color groff uses
+	ManPageOption = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor256(200)))
+
+	manPage := Styling{ManPage: true}
+
+	for _, tc := range []struct {
+		name    string
+		styling Styling
+		input   string
+		links   string
+	}{
+		{"Plain", manPage, "see https://github.com/walles/moor now", "https://github.com/walles/moor"},
+		{"Http", manPage, "see http://www.zeegee.com", "http://www.zeegee.com"},
+		{"Ftp", manPage, "see ftp://ftp.gnu.org/gnu/", "ftp://ftp.gnu.org/gnu/"},
+		{"Sftp", manPage, "curl --compressed-ssh sftp://example.com/", "sftp://example.com/"},
+		{"Tftp", manPage, "curl --tftp-no-options tftp://192.168.0.1/", "tftp://192.168.0.1/"},
+		{"Underlined", manPage, "\x1b[4mhttps://github.com/alacritty/alacritty/issues\x1b[24m.",
+			"https://github.com/alacritty/alacritty/issues"},
+		{"Bold", manPage, "\x1b[1mhttps://example.com/\x1b[22m", "https://example.com/"},
+		{"Overstrike", manPage, "h\bht\btt\btp\bp:\b:/\b//\b/a\ba", "http://a"},
+		{"Angle brackets", manPage, "<https://www.openssl.org/source/license.html>.",
+			"https://www.openssl.org/source/license.html"},
+		{"Quoted", manPage, "\"https://example.com/\" and 'https://example.com/x'",
+			"https://example.com/|https://example.com/x"},
+		{"Sentence punctuation", manPage, "at https://bugzilla.sudo.ws/, or https://llvm.org/.",
+			"https://bugzilla.sudo.ws/|https://llvm.org/"},
+		{"Parenthesized", manPage, "SIL International (http://www.sil.org)", "http://www.sil.org"},
+		{"Parenthesized sentence", manPage, "(see https://llvm.org/).", "https://llvm.org/"},
+		{"Parentheses inside", manPage, "see http://en.wikipedia.org/wiki/Shebang_(Unix).",
+			"http://en.wikipedia.org/wiki/Shebang_(Unix)"},
+		{"Unbalanced bracket", manPage, "[https://example.com/]", "https://example.com/"},
+		{"Unbalanced brace", manPage, "{ url => 'http://cpan.org'}", "http://cpan.org"},
+		{"Brace expansion", manPage, "http://{one,two}.example.com", "http://{one,two}.example.com"},
+		{"Line continuation", manPage, "  http://10.10.0.1:8000/,\\", "http://10.10.0.1:8000/"},
+		{"Query and fragment", manPage, "https://savannah.gnu.org/support/?group=autoconf#top",
+			"https://savannah.gnu.org/support/?group=autoconf#top"},
+		{"Curly quotes", manPage, "“https://example.com/”", "https://example.com/"},
+		{"Ideographic full stop", manPage, "请参阅 https://example.com/。", "https://example.com/"},
+		{"Non-ASCII", manPage, "http://☃.net", "http://☃.net"},
+		// groff 1.23 renders unescaped "-" as U+2010 HYPHEN, also where it
+		// splits a URL over two lines
+		{"Unicode hyphen inside", manPage, "https://example.com/foo\u2010bar", "https://example.com/foo\u2010bar"},
+		{"Split over two lines", manPage, "at  https://argcom\u2010", "https://argcom"},
+		{"Red", manPage, "\x1b[31mhttps://chrony-project.org/\x1b[0m.", "https://chrony-project.org/"},
+		{"Background", manPage, "\x1b[41mhttps://example.com/\x1b[0m", "https://example.com/"},
+		// From login(1) and git-commit(1)
+		{"Blue", manPage, "(see \x1b[34mhttps://systemd.io/CREDENTIALS/\x1b[0m).", "https://systemd.io/CREDENTIALS/"},
+		{"Blue and bold", manPage,
+			"(See \x1b[34m\x1b[1mhttps://developercertificate.org \x1b[0m\x1b[1m\x1b[22mfor the one",
+			"https://developercertificate.org"},
+		{"Hyperlinked", manPage,
+			"\x1b]8;;https://savannah.gnu.org/\x1b\\https://savannah.gnu.org/\x1b]8;;\x1b\\",
+			"https://savannah.gnu.org/"},
+		{"Dash inside", manPage, "\x1b[1mhttps://gitlab.com/apparmor/-/issues\x1b[22m",
+			"https://gitlab.com/apparmor/-/issues"},
+		{"Cross-reference inside", manPage, "https://man7.org/ls(1)", "https://man7.org/ls(1)"},
+		{"With cross-reference", manPage, "ls(1), https://example.com/", "ls(1)|https://example.com/"},
+
+		{"Scheme only", manPage, "https:// and http://.", ""},
+		{"Not a scheme", manPage, "the http_proxy variable, xhttp://a", ""},
+		{"Not a man page", Styling{}, "see https://example.com/", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cells := StyledRunesFromString(tc.styling, tc.input, nil, 0).StyledRunes
+			assert.Equal(t, manPageLinks(cells), tc.links)
+			assert.Equal(t, manPageOptions(cells), "")
+		})
+	}
+}
+
+// URLs that already are hyperlinks keep their hyperlink
+func TestManPageUrlHyperlinks(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageLink = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(6)))
+
+	url := "https://savannah.gnu.org/support/?group=autoconf"
+	input := "\x1b]8;;" + url + "\x1b\\https://savan\u2010\x1b]8;;\x1b\\"
+	cells := StyledRunesFromString(Styling{ManPage: true}, input, nil, 0).StyledRunes
+	assert.Equal(t, manPageLinks(cells), "https://savan")
+	for _, cell := range cells {
+		assert.Assert(t, cell.Style.HyperlinkURL() != nil && *cell.Style.HyperlinkURL() == url, "%q", cell.Rune)
+	}
+}
+
+// With no link style, URLs keep the underline groff gave them
+func TestManPageUrlsUnstyled(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageUnderline = twin.StyleDefault.WithForeground(twin.NewColor16(3))
+	ManPageLink = nil
+
+	cells := StyledRunesFromString(Styling{ManPage: true}, "\x1b[4mhttp://a\x1b[24m", nil, 0).StyledRunes
+	assert.Equal(t, len(cells), 8)
+	for _, cell := range cells {
+		assert.Equal(t, cell.Style, ManPageUnderline, "%q", cell.Rune)
+	}
+}
+
 // Options like "-l" or "--all". Escape sequences taken from "man -l" output,
 // see analyze-detection.py in issue #485.
 func TestManPageOptions(t *testing.T) {
