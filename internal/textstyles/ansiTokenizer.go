@@ -282,10 +282,10 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 			cells[i].Style = ManPageHeading.WithHyperlink(cells[i].Style.HyperlinkURL())
 		}
 	} else if styling.ManPage {
-		// URLs first, the others leave link styled cells alone
+		// URLs first, options leave link styled cells alone
 		styleManPageUrls(cells)
 		styleManPageOptions(cells, styling.PlainText)
-		styleManPageCrossReferences(cells, styling.PlainText)
+		styleManPageCrossReferences(cells)
 	}
 
 	return StyledRunesWithTrailer{

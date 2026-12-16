@@ -367,6 +367,8 @@ func TestManPageCrossReferences(t *testing.T) {
 		// package maps it back to ASCII in /etc/groff/man.local, others may
 		// not.
 		{"Unicode hyphen", manPage, "see git\u2010log(1)", "git\u2010log(1)"},
+		{"Colored", manPage, "see \x1b[34mls(1)\x1b[0m now", "ls(1)"},
+		{"Colored name", manPage, "see \x1b[1;31mls\x1b[0m(1)", "ls(1)"},
 
 		{"Code, number", manPage, "htons(1234); PyList_New(0); bell(007); f(0x10)", ""},
 		{"Not a section", manPage, "\x1b[1mfile\x1b[22m(s)", ""},
