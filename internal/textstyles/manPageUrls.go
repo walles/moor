@@ -75,7 +75,7 @@ func urlSchemeEnd(cells []CellWithMetadata, start int) int {
 // Return the index after the URL that starts at index start.
 func urlEnd(cells []CellWithMetadata, start int, schemeEnd int) int {
 	end := schemeEnd
-	for end < len(cells) && isUrlRune(cells[end].Rune) {
+	for end < len(cells) && isUrlRune(cells[end].Rune) && cells[end].Style != styleUnprintable {
 		end++
 	}
 

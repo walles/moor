@@ -479,6 +479,32 @@ func TestManPageUrls(t *testing.T) {
 	}
 }
 
+// With themes where the link style is the same as bold, options inside bold
+// URLs must not be styled. bw and swapoff are like that.
+func TestManPageUrlsWithBoldLinkStyle(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageBold = twin.StyleDefault.WithAttr(twin.AttrBold)
+	ManPageLink = ptr.To(ManPageBold)
+	ManPageOption = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(4)))
+
+	input := "\x1b[1mhttps://example.com/a/-foo\x1b[22m"
+	cells := StyledRunesFromString(Styling{ManPage: true}, input, nil, 0).StyledRunes
+	assert.Equal(t, manPageOptions(cells), "")
+	assert.Equal(t, manPageLinks(cells), "https://example.com/a/-foo")
+}
+
+// Unprintable characters stay highlighted, and end the URL
+func TestManPageUrlWithUnprintable(t *testing.T) {
+	defer ResetManPageStyles()
+
+	ManPageLink = ptr.To(twin.StyleDefault.WithForeground(twin.NewColor16(6)))
+
+	cells := StyledRunesFromString(Styling{ManPage: true}, "https://example.com/a\x01b", nil, 0).StyledRunes
+	assert.Equal(t, manPageLinks(cells), "https://example.com/a")
+	assert.Equal(t, cells[21].Style, styleUnprintable)
+}
+
 // URLs that already are hyperlinks keep their hyperlink
 func TestManPageUrlHyperlinks(t *testing.T) {
 	defer ResetManPageStyles()
