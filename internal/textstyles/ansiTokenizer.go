@@ -278,7 +278,10 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 	// A full result may have been cut short, so we can't tell whether the rest
 	// of the line would still be a heading
 	complete := maxCellsCount == 0 || len(cells) < maxCellsCount
-	if styling.ManPage && complete && allTextIsBold && isManPageHeadingCells(cells) {
+
+	// Like parseManPageHeading(): all bold, starting at the first column
+	startsAtFirstColumn := len(cells) > 0 && !unicode.IsSpace(cells[0].Rune)
+	if styling.ManPage && complete && allTextIsBold && startsAtFirstColumn {
 		for i := range cells {
 			cells[i].Style = ManPageHeading.WithHyperlink(cells[i].Style.HyperlinkURL())
 		}
@@ -332,12 +335,6 @@ func consumeEmboldened(runes *lazyRunes, consume func(*lazyRunes) *twin.StyledRu
 
 		*runes = probe
 	}
-}
-
-// Like parseManPageHeading(), but for cells from SGR styled text that is all
-// bold. A heading starts at the first column.
-func isManPageHeadingCells(cells []CellWithMetadata) bool {
-	return len(cells) > 0 && !unicode.IsSpace(cells[0].Rune)
 }
 
 // Merge ManPageUnderline attributes into ManPageBold to form boldUnderline.

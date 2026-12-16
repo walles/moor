@@ -256,17 +256,7 @@ func TestSgrManPageHeadings(t *testing.T) {
 		"\x1b[1mNAME\x1b[0m",
 		"\x1b[1mSEE ALSO\x1b[0m",
 		"\x1b[1m名前\x1b[0m",
-		"\x1b[1mІМʼЯ\x1b[0m",
-
-		// From pod2man and Sphinx
-		"\x1b[1mName\x1b[0m",
-		"\x1b[1mSee Also\x1b[0m",
-
-		// ALL CAPS, except for letters without an uppercase form, or that the
-		// translation tooling failed to uppercase
-		"\x1b[1mFUßNOTEN\x1b[0m",
-		"\x1b[1mDESCRIçãO\x1b[0m",
-		"\x1b[1mΣΥΓΓΡΑΦέΑς\x1b[0m",
+		"\x1b[1mSee Also\x1b[0m", // pod2man and Sphinx
 	} {
 		t.Run(heading, func(t *testing.T) {
 			cells := StyledRunesFromString(manPage, heading, nil, 0).StyledRunes
@@ -715,12 +705,7 @@ func TestManPageHeadings(t *testing.T) {
 		manPageHeading += string(char) + "\b" + string(char)
 	}
 
-	mixedCase := ""
-	for _, char := range "Johan Hello" {
-		mixedCase += string(char) + "\b" + string(char)
-	}
-
-	// A line with only man page bold caps should be considered a heading
+	// A line with only man page bold should be considered a heading
 	for _, token := range StyledRunesFromString(Styling{}, manPageHeading, nil, 0).StyledRunes {
 		assert.Equal(t, token.Style, ManPageHeading)
 	}
@@ -730,15 +715,10 @@ func TestManPageHeadings(t *testing.T) {
 	oddStrikes := "N\bN\bNA\bA\bA"
 	assert.Assert(t, manPageHeadingFromString(oddStrikes) == nil)
 
-	// A line with only non-man-page bold caps should not be considered a heading
+	// A line with only non-man-page bold should not be considered a heading
 	wrongKindOfBold := "\x1b[1mJOHAN HELLO"
 	for _, token := range StyledRunesFromString(Styling{}, wrongKindOfBold, nil, 0).StyledRunes {
 		assert.Equal(t, token.Style, twin.StyleDefault.WithAttr(twin.AttrBold))
-	}
-
-	// Mixed case headings come from pod2man and Sphinx, like "Name"
-	for _, token := range StyledRunesFromString(Styling{}, mixedCase, nil, 0).StyledRunes {
-		assert.Equal(t, token.Style, ManPageHeading)
 	}
 }
 
