@@ -20,7 +20,8 @@ func TestIsManPageHeading(t *testing.T) {
 	assert.Assert(t, isManPageHeading("A\bA B\bB"), "Whitespace can be not-bold")
 
 	assert.Assert(t, !isManPageHeading("A\bC"), "Different first and last char")
-	assert.Assert(t, !isManPageHeading("a\ba"), "Not ALL CAPS")
+	assert.Assert(t, isManPageHeading("a\ba"), "Lowercase")
+	assert.Assert(t, isManPageHeading("N\bNa\bam\bme\be"), "Mixed case")
 
 	assert.Assert(t, !isManPageHeading("A\bAX"), "Incomplete sequence")
 
@@ -35,7 +36,7 @@ func TestIsManPageHeading_Caseless(t *testing.T) {
 	assert.Assert(t, isManPageHeading("이\b이름\b름"), "Korean")
 	assert.Assert(t, isManPageHeading("І\bІМ\bМʼ\bʼЯ\bЯ"), "Ukrainian, with a modifier letter apostrophe")
 
-	assert.Assert(t, !isManPageHeading("І\bІм\bм"), "Not ALL CAPS")
+	assert.Assert(t, isManPageHeading("І\bІм\bм"), "Mixed case")
 }
 
 func TestManPageHeadingFromString_NotBoldSpace(t *testing.T) {

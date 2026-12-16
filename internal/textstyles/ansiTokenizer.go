@@ -335,19 +335,9 @@ func consumeEmboldened(runes *lazyRunes, consume func(*lazyRunes) *twin.StyledRu
 }
 
 // Like parseManPageHeading(), but for cells from SGR styled text that is all
-// bold. A heading starts at the first column and has no lowercase letters.
+// bold. A heading starts at the first column.
 func isManPageHeadingCells(cells []CellWithMetadata) bool {
-	if len(cells) == 0 || unicode.IsSpace(cells[0].Rune) {
-		return false
-	}
-
-	for _, cell := range cells {
-		if unicode.IsLower(cell.Rune) {
-			return false
-		}
-	}
-
-	return true
+	return len(cells) > 0 && !unicode.IsSpace(cells[0].Rune)
 }
 
 // Merge ManPageUnderline attributes into ManPageBold to form boldUnderline.
