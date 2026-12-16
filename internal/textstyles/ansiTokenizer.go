@@ -36,8 +36,12 @@ func manPageStyleDefaults() (bold twin.Style, underline twin.Style, heading twin
 		twin.StyleDefault.WithAttr(twin.AttrBold)
 }
 
-// Style for man page cross-references, like "ls(1)". Configured from
-// styling.go. With nil, they get no style of their own, and look like any
+// How unprintable characters are highlighted with UnprintableStyleHighlight.
+// Specs: https://en.wikipedia.org/wiki/ANSI_escape_code#3-bit_and_4-bit
+var styleUnprintable = twin.StyleDefault.WithBackground(twin.NewColor16(1)).WithForeground(twin.NewColor16(7))
+
+// Style for man page cross-references, like "ls(1)", and URLs. Configured
+// from styling.go. With nil, they get no style of their own, and look like any
 // other bold, underlined or plain man page text.
 var ManPageLink *twin.Style
 
@@ -178,9 +182,6 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 	}
 	cells := make([]CellWithMetadata, 0, capacity)
 
-	// Specs: https://en.wikipedia.org/wiki/ANSI_escape_code#3-bit_and_4-bit
-	styleUnprintable := twin.StyleDefault.WithBackground(twin.NewColor16(1)).WithForeground(twin.NewColor16(7))
-
 	// For man page heading detection. Decided from the SGR styles, since
 	// ManPageBold may look just like plain text.
 	allTextIsBold := true
@@ -283,7 +284,10 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 		}
 	} else if styling.ManPage {
 		styleManPageOptions(cells, styling.PlainText)
-		styleManPageCrossReferences(cells, styling.PlainText)
+
+		// After options, so that URLs win over them
+		styleManPageUrls(cells)
+		styleManPageCrossReferences(cells)
 	}
 
 	return StyledRunesWithTrailer{

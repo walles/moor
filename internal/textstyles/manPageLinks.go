@@ -1,10 +1,6 @@
 package textstyles
 
-import (
-	"unicode"
-
-	"github.com/walles/twin"
-)
+import "unicode"
 
 // Style man page cross-references, like "ls(1)", as ManPageLink.
 //
@@ -13,9 +9,9 @@ import (
 // "limits.h(0p)"; a bare 0 is more likely code, like "PyList_New(0)". groff may make the name or the
 // section bold or underlined, or neither, so this goes by the text only.
 //
-// Hyperlinks are kept. Cross-references with any other styling, like a color,
-// are left alone.
-func styleManPageCrossReferences(cells []CellWithMetadata, plainText twin.Style) {
+// Cross-references get this style whatever styling they had, like a color.
+// Hyperlinks are kept.
+func styleManPageCrossReferences(cells []CellWithMetadata) {
 	if ManPageLink == nil {
 		return
 	}
@@ -32,17 +28,6 @@ func styleManPageCrossReferences(cells []CellWithMetadata, plainText twin.Style)
 
 		start := crossReferenceNameStart(cells, i)
 		if start < 0 {
-			continue
-		}
-
-		restylable := true
-		for _, cell := range cells[start:end] {
-			if !isManPageTextStyle(cell.Style, plainText) {
-				restylable = false
-				break
-			}
-		}
-		if !restylable {
 			continue
 		}
 
@@ -124,19 +109,4 @@ func isPageNameRune(char rune) bool {
 
 func isAsciiLetter(char rune) bool {
 	return (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z')
-}
-
-// True if style is how man page text without colors looks: plain, bold,
-// underlined or both, maybe hyperlinked.
-//
-// Like isSgrBoldOrUnderline(), this accepts twin.StyleDefault as plain. An SGR
-// reset inside a hyperlink gives us twin.StyleDefault with that hyperlink, and
-// that isn't turned into plainText.
-func isManPageTextStyle(style twin.Style, plainText twin.Style) bool {
-	style = style.WithHyperlink(nil)
-	return style == plainText ||
-		style == twin.StyleDefault ||
-		style == ManPageBold ||
-		style == ManPageUnderline ||
-		style == manPageBoldUnderline()
 }
