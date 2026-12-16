@@ -8,6 +8,8 @@ var urlSchemes = [][]rune{
 	[]rune("ftp://"),
 	[]rune("sftp://"),
 	[]rune("tftp://"),
+	[]rune("file://"),
+	[]rune("mailto:"),
 }
 
 // Style URLs in man pages, like "https://github.com/walles/moor", as

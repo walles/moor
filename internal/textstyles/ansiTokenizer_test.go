@@ -425,6 +425,11 @@ func TestManPageUrls(t *testing.T) {
 		{"Ftp", manPage, "see ftp://ftp.gnu.org/gnu/", "ftp://ftp.gnu.org/gnu/"},
 		{"Sftp", manPage, "curl --compressed-ssh sftp://example.com/", "sftp://example.com/"},
 		{"Tftp", manPage, "curl --tftp-no-options tftp://192.168.0.1/", "tftp://192.168.0.1/"},
+		{"File", manPage, "see file:///usr/share/doc/git/html/user-manual.html.",
+			"file:///usr/share/doc/git/html/user-manual.html"},
+		{"Mailto", manPage, "       mailto:someone@example.org", "mailto:someone@example.org"},
+		{"Mailto in angle brackets", manPage, "Someone \u27e8mailto:someone@example.org\u27e9",
+			"mailto:someone@example.org"},
 		{"Underlined", manPage, "\x1b[4mhttps://github.com/alacritty/alacritty/issues\x1b[24m.",
 			"https://github.com/alacritty/alacritty/issues"},
 		{"Bold", manPage, "\x1b[1mhttps://example.com/\x1b[22m", "https://example.com/"},
@@ -467,7 +472,7 @@ func TestManPageUrls(t *testing.T) {
 		{"Cross-reference inside", manPage, "https://man7.org/ls(1)", "https://man7.org/ls(1)"},
 		{"With cross-reference", manPage, "ls(1), https://example.com/", "ls(1)|https://example.com/"},
 
-		{"Scheme only", manPage, "https:// and http://.", ""},
+		{"Scheme only", manPage, "https:// and http://. Or file://\"\" and the mailto: scheme", ""},
 		{"Not a scheme", manPage, "the http_proxy variable, xhttp://a", ""},
 		{"Not a man page", Styling{}, "see https://example.com/", ""},
 	} {
