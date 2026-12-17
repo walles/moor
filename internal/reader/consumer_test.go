@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/formatters"
-	"github.com/alecthomas/chroma/v2/lexers"
-	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/walles/moor/v2/internal/linemetadata"
 	"gotest.tools/v3/assert"
 )
@@ -63,7 +63,7 @@ func TestReadStreamDoneNoHighlighting(t *testing.T) {
 func TestReadStreamDoneYesHighlighting(t *testing.T) {
 	testMe, err := NewFromStream("",
 		strings.NewReader("Johan"),
-		formatters.TTY, ReaderOptions{Lexer: lexers.EmacsLisp, Style: styles.Get("native")})
+		formatters.TTY, ReaderOptions{Lexer: lexers.Get("emacslisp"), Style: styles.Get("native")})
 	assert.NilError(t, err)
 
 	assert.NilError(t, testMe.Wait())

@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/formatters"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/formatters"
 	log "github.com/sirupsen/logrus"
 	"github.com/walles/moor/v2/internal"
 	internalReader "github.com/walles/moor/v2/internal/reader"

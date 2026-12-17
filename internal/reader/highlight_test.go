@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/formatters"
-	"github.com/alecthomas/chroma/v2/lexers"
-	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/walles/moor/v2/internal/linemetadata"
 	"gotest.tools/v3/assert"
 )
@@ -190,4 +190,42 @@ func TestIsJsonOrJsonl(t *testing.T) {
 	assert.NilError(t, err)
 
 	assert.Assert(t, isJsonOrJsonl(string(jsonlBytes)))
+}
+
+// How long does it take to highlight files in different languages?
+//
+// Run with: go test -run='^$' -bench=^BenchmarkHighlight$ ./internal/reader
+func BenchmarkHighlight(b *testing.B) {
+	inputs := []struct {
+		language string
+		path     string
+	}{
+		{"go", "../../sample-files/highlight-benchmark.go.txt"},
+		{"markdown", "../../README.md"},
+		{"bash", "../../test.sh"},
+		{"yaml", "../../.github/workflows/linux-ci.yml"},
+		{"c", "../../sample-files/sysctl.h"},
+		{"json", "../../sample-files/json.json"},
+		{"xml", "../../sample-files/xml.xml"},
+		{"diff", "../../sample-files/large-git-log-patch-no-color.txt"},
+	}
+
+	for _, input := range inputs {
+		contents, err := os.ReadFile(input.path)
+		assert.NilError(b, err)
+
+		// Highlighting stops at MAX_HIGHLIGHT_SIZE anyway
+		text := string(contents[:min(int64(len(contents)), MAX_HIGHLIGHT_SIZE)])
+
+		lexer := lexers.Get(input.language)
+		assert.Assert(b, lexer != nil, input.language)
+
+		b.Run(input.language, func(b *testing.B) {
+			b.SetBytes(int64(len(text)))
+			for b.Loop() {
+				_, err := Highlight(text, *styles.Get("native"), formatters.TTY16m, lexer)
+				assert.NilError(b, err)
+			}
+		})
+	}
 }

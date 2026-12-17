@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v3"
 	"github.com/walles/twin"
 	"gotest.tools/v3/assert"
 

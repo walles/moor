@@ -4,9 +4,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/formatters"
-	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/walles/moor/v2/internal/textstyles"
 	"github.com/walles/twin"
 	"gotest.tools/v3/assert"
@@ -16,7 +16,7 @@ func TestTwinStyleFromChroma(t *testing.T) {
 	// Test that getting exact GenericHeading from base16-snazzy works
 	style := twinStyleFromChroma(
 		nil,
-		styles.Registry["base16-snazzy"],
+		styles.Get("base16-snazzy"),
 		formatters.TTY16m,
 		chroma.GenericHeading,
 		true,
