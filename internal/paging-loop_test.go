@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alecthomas/chroma/v2/formatters"
+	"github.com/alecthomas/chroma/v3/formatters"
 	"github.com/walles/twin"
 	"gotest.tools/v3/assert"
 

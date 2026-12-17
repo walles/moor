@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alecthomas/chroma/v2/formatters"
-	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/styles"
 	log "github.com/sirupsen/logrus"
 	"gotest.tools/v3/assert"
 

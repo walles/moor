@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/lexers"
 	"github.com/go-enry/go-enry/v2"
 	log "github.com/sirupsen/logrus"
 	"github.com/walles/twin"
@@ -30,8 +30,9 @@ func Highlight(text string, style chroma.Style, formatter chroma.Formatter, lexe
 	}
 
 	// Chroma offers nothing better to test against: every lexer built from its
-	// XML files is a *chroma.RegexLexer. Matching the canonical name at least
-	// covers the aliases too, "text" and "no-highlight" among them.
+	// XML files is a *chroma.RegexLexer, possibly wrapped in a delegating
+	// lexer. Matching the canonical name at least covers the aliases too,
+	// "text" and "no-highlight" among them.
 	if lexer.Config().Name == "plaintext" {
 		// Using this highlighter would paint everything in Chroma's plain text
 		// color, changing the look of input that came with escape sequences of
@@ -48,7 +49,7 @@ func Highlight(text string, style chroma.Style, formatter chroma.Formatter, lexe
 	//
 	// So let's not do that anymore.
 
-	iterator, err := lexer.Tokenise(nil, text)
+	iterator, err := lexer.Tokenise(text)
 	if err != nil {
 		return nil, err
 	}

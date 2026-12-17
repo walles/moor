@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"iter"
 	"math"
 	"os"
 	"path"
@@ -12,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/formatters"
-	"github.com/alecthomas/chroma/v2/lexers"
-	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/klauspost/compress/zstd"
 	"gotest.tools/v3/assert"
 )
@@ -35,7 +36,7 @@ func TestReadTextDone(t *testing.T) {
 
 type panickingFormatter struct{}
 
-func (formatter panickingFormatter) Format(io.Writer, *chroma.Style, chroma.Iterator) error {
+func (formatter panickingFormatter) Format(io.Writer, *chroma.Style, iter.Seq[chroma.Token]) error {
 	panic("Highlighting blew up")
 }
 

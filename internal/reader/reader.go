@@ -18,7 +18,7 @@ import (
 	"github.com/walles/moor/v2/internal/reader/readsummary"
 	"github.com/walles/moor/v2/internal/util"
 
-	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v3"
 	log "github.com/sirupsen/logrus"
 )
 

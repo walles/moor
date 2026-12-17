@@ -3,7 +3,7 @@ package internal
 import (
 	"testing"
 
-	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v3"
 	"github.com/walles/moor/v2/internal/textstyles"
 )
 
