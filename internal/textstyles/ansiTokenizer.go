@@ -169,8 +169,8 @@ func StripFormatting(s string, lineIndex linemetadata.Index) string {
 func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.Index, maxCellsCount int) StyledRunesWithTrailer {
 	// No styling.ManPage check here. Backspace overstrike is man page output
 	// by itself, also in fragments like "man ls | grep -A3 OPTIONS" that man
-	// page detection misses. SGR headings do need the check, since SGR bold
-	// all caps lines like "ERROR" are common elsewhere.
+	// page detection misses. SGR headings do need the check, since whole-line
+	// SGR bold, like "ERROR", is common elsewhere.
 	manPageHeading := manPageHeadingFromString(s)
 	if manPageHeading != nil {
 		return *manPageHeading
