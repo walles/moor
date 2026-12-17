@@ -169,8 +169,8 @@ func StripFormatting(s string, lineIndex linemetadata.Index) string {
 func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.Index, maxCellsCount int) StyledRunesWithTrailer {
 	// No styling.ManPage check here. Backspace overstrike is man page output
 	// by itself, also in fragments like "man ls | grep -A3 OPTIONS" that man
-	// page detection misses. SGR headings do need the check, since SGR bold
-	// all caps lines like "ERROR" are common elsewhere.
+	// page detection misses. SGR headings do need the check, since whole-line
+	// SGR bold, like "ERROR", is common elsewhere.
 	manPageHeading := manPageHeadingFromString(s)
 	if manPageHeading != nil {
 		return *manPageHeading
@@ -278,7 +278,10 @@ func StyledRunesFromString(styling Styling, s string, lineIndex *linemetadata.In
 	// A full result may have been cut short, so we can't tell whether the rest
 	// of the line would still be a heading
 	complete := maxCellsCount == 0 || len(cells) < maxCellsCount
-	if styling.ManPage && complete && allTextIsBold && isManPageHeadingCells(cells) {
+
+	// Like parseManPageHeading(): all bold, starting at the first column
+	startsAtFirstColumn := len(cells) > 0 && !unicode.IsSpace(cells[0].Rune)
+	if styling.ManPage && complete && allTextIsBold && startsAtFirstColumn {
 		for i := range cells {
 			cells[i].Style = ManPageHeading.WithHyperlink(cells[i].Style.HyperlinkURL())
 		}
@@ -332,22 +335,6 @@ func consumeEmboldened(runes *lazyRunes, consume func(*lazyRunes) *twin.StyledRu
 
 		*runes = probe
 	}
-}
-
-// Like parseManPageHeading(), but for cells from SGR styled text that is all
-// bold. A heading starts at the first column and has no lowercase letters.
-func isManPageHeadingCells(cells []CellWithMetadata) bool {
-	if len(cells) == 0 || unicode.IsSpace(cells[0].Rune) {
-		return false
-	}
-
-	for _, cell := range cells {
-		if unicode.IsLower(cell.Rune) {
-			return false
-		}
-	}
-
-	return true
 }
 
 // Merge ManPageUnderline attributes into ManPageBold to form boldUnderline.

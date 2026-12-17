@@ -34,9 +34,11 @@ func manPageHeadingFromString(s string) *StyledRunesWithTrailer {
 // If it was not, false will be returned and the cell reporting will be
 // interrupted.
 //
-// A man page heading has no lowercase letters, and each char is man page bold as parsed by
-// consumeBold(), including emboldened repeats. Whitespace is an exception, it
-// can be not bold.
+// A man page heading starts in the first column, and each char is man page bold
+// as parsed by consumeBold(), including emboldened repeats. Whitespace is an
+// exception, it can be not bold.
+//
+// Headings can be mixed case, like "Name" from pod2man and Sphinx.
 func parseManPageHeading(s string, reportStyledRune func(CellWithMetadata)) bool {
 	if len(s) < 3 {
 		// We don't want to match empty strings. Also, strings of length 1 and 2
@@ -67,12 +69,6 @@ func parseManPageHeading(s string, reportStyledRune func(CellWithMetadata)) bool
 			// Whitespace is an exception, it can be not bold
 			reportStyledRune(CellWithMetadata{Rune: char, Style: ManPageHeading})
 			continue
-		}
-
-		if unicode.IsLower(bold.Rune) {
-			// Not ALL CAPS => Not a heading. Letters without case, like CJK
-			// or the modifier letter apostrophe in Ukrainian ІМʼЯ, are fine.
-			return false
 		}
 
 		reportStyledRune(CellWithMetadata{Rune: bold.Rune, Style: ManPageHeading})

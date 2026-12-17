@@ -256,7 +256,7 @@ func TestSgrManPageHeadings(t *testing.T) {
 		"\x1b[1mNAME\x1b[0m",
 		"\x1b[1mSEE ALSO\x1b[0m",
 		"\x1b[1m名前\x1b[0m",
-		"\x1b[1mІМʼЯ\x1b[0m",
+		"\x1b[1mSee Also\x1b[0m", // pod2man and Sphinx
 	} {
 		t.Run(heading, func(t *testing.T) {
 			cells := StyledRunesFromString(manPage, heading, nil, 0).StyledRunes
@@ -272,7 +272,6 @@ func TestSgrManPageHeadings(t *testing.T) {
 		styling Styling
 		input   string
 	}{
-		{"Not ALL CAPS", manPage, "\x1b[1mName\x1b[0m"},
 		{"Indented", manPage, "   \x1b[1mNAME\x1b[0m"},
 		{"Not all bold", manPage, "\x1b[1mNAME\x1b[0m X"},
 		{"Not a man page", Styling{}, "\x1b[1mNAME\x1b[0m"},
@@ -432,8 +431,8 @@ func TestManPageUrls(t *testing.T) {
 			"mailto:someone@example.org"},
 		{"Underlined", manPage, "\x1b[4mhttps://github.com/alacritty/alacritty/issues\x1b[24m.",
 			"https://github.com/alacritty/alacritty/issues"},
-		{"Bold", manPage, "\x1b[1mhttps://example.com/\x1b[22m", "https://example.com/"},
-		{"Overstrike", manPage, "h\bht\btt\btp\bp:\b:/\b//\b/a\ba", "http://a"},
+		{"Bold", manPage, "       \x1b[1mhttps://example.com/\x1b[22m", "https://example.com/"},
+		{"Overstrike", manPage, "       h\bht\btt\btp\bp:\b:/\b//\b/a\ba", "http://a"},
 		{"Angle brackets", manPage, "<https://www.openssl.org/source/license.html>.",
 			"https://www.openssl.org/source/license.html"},
 		{"Quoted", manPage, "\"https://example.com/\" and 'https://example.com/x'",
@@ -467,7 +466,7 @@ func TestManPageUrls(t *testing.T) {
 		{"Hyperlinked", manPage,
 			"\x1b]8;;https://savannah.gnu.org/\x1b\\https://savannah.gnu.org/\x1b]8;;\x1b\\",
 			"https://savannah.gnu.org/"},
-		{"Dash inside", manPage, "\x1b[1mhttps://gitlab.com/apparmor/-/issues\x1b[22m",
+		{"Dash inside", manPage, "       \x1b[1mhttps://gitlab.com/apparmor/-/issues\x1b[22m",
 			"https://gitlab.com/apparmor/-/issues"},
 		{"Cross-reference inside", manPage, "https://man7.org/ls(1)", "https://man7.org/ls(1)"},
 		{"With cross-reference", manPage, "ls(1), https://example.com/", "ls(1)|https://example.com/"},
@@ -565,27 +564,27 @@ func TestManPageOptions(t *testing.T) {
 		{"Overstrike", manPage, "       -\b-l\bl, -\b--\b-a\bal\bll\bl", "-l|--all"},
 		{"Short and long", manPage, "       \x1b[1m-a\x1b[22m, \x1b[1m--all\x1b[22m", "-a|--all"},
 		{"Digit", manPage, "\x1b[1m-1\x1b[22m     list one file per line", "-1"},
-		{"Dashes inside", manPage, "\x1b[1m--no-group\x1b[22m", "--no-group"},
+		{"Dashes inside", manPage, "       \x1b[1m--no-group\x1b[22m", "--no-group"},
 		{"Synopsis", manPage, "zramctl [\x1b[1m-f\x1b[22m | zramdev] [\x1b[1m-s \x1b[4msize\x1b[24m\x1b[22m]", "-f|-s"},
-		{"Argument", manPage, "\x1b[1m--check-prefix prefix\x1b[22m", "--check-prefix"},
+		{"Argument", manPage, "       \x1b[1m--check-prefix prefix\x1b[22m", "--check-prefix"},
 		{"Value", manPage, "\x1b[1m--color=\x1b[4mWHEN\x1b[0m", "--color"},
-		{"One run", manPage, "\x1b[1m-U, --user USER\x1b[22m", "-U|--user"},
-		{"One run, long first", manPage, "\x1b[1m--help, -h\x1b[22m", "--help|-h"},
+		{"One run", manPage, "       \x1b[1m-U, --user USER\x1b[22m", "-U|--user"},
+		{"One run, long first", manPage, "       \x1b[1m--help, -h\x1b[22m", "--help|-h"},
 		{"Alternatives", manPage, "\x1b[1m-r | --remote\x1b[22m and \x1b[1m-U/--user-group\x1b[22m", "-r|--remote|-U|--user-group"},
-		{"Command line", manPage, "\x1b[1mgit diff --cached\x1b[22m", "--cached"},
+		{"Command line", manPage, "       \x1b[1mgit diff --cached\x1b[22m", "--cached"},
 		{"Parenthesized", manPage, "(\x1b[1m-dd\x1b[22m even more)", "-dd"},
 		{"Serbian quotes", manPage, "ни „\x1b[1m--man\x1b[22m“ ни „\x1b[1m--cat\x1b[22m“", "--man|--cat"},
 		{"Ideographic comma", manPage, "\x1b[1m-w\x1b[22m、\x1b[1m-W\x1b[22m", "-w|-W"},
 		{"Ideographic full stop", manPage, "原有效。\x1b[1m-D\x1b[22m 之后", "-D"},
 		{"Guillemets", manPage, "«\x1b[1m--profile\x1b[22m dpkg»", "--profile"},
 		{"Swedish quotes", manPage, "till ”\x1b[1m-FRSXMQ\x1b[22m”", "-FRSXMQ"},
-		{"Optional value", manPage, "\x1b[1m--wait[=SECONDS]\x1b[22m", "--wait"},
+		{"Optional value", manPage, "       \x1b[1m--wait[=SECONDS]\x1b[22m", "--wait"},
 		{"Sentence punctuation", manPage, "see \x1b[1m--resizefs.\x1b[22m", "--resizefs"},
-		{"Hyperlinked", manPage, "\x1b]8;;https://example.com/\x1b\\\x1b[1m--all\x1b[22m\x1b]8;;\x1b\\", "--all"},
+		{"Hyperlinked", manPage, "       \x1b]8;;https://example.com/\x1b\\\x1b[1m--all\x1b[22m\x1b]8;;\x1b\\", "--all"},
 		// groff 1.23 renders unescaped "-" as U+2010 HYPHEN. Debian's groff
 		// package maps it back to ASCII in /etc/groff/man.local, others may
 		// not.
-		{"Unicode hyphens", manPage, "\x1b[1m\u2010\u2010no\u2010group\x1b[22m", "\u2010\u2010no\u2010group"},
+		{"Unicode hyphens", manPage, "       \x1b[1m\u2010\u2010no\u2010group\x1b[22m", "\u2010\u2010no\u2010group"},
 
 		{"Plain", manPage, "zstd -9 or ls --long", ""},
 		{"Bare dashes", manPage, "\x1b[1m-\x1b[22m and \x1b[1m--\x1b[22m", ""},
@@ -646,10 +645,11 @@ func TestSgrManPageHyperlinks(t *testing.T) {
 		{"Underline", "\x1b]8;;" + url + "\x1b\\\x1b[4mb\x1b[24m\x1b]8;;\x1b\\", ManPageUnderline},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cells := StyledRunesFromString(Styling{ManPage: true}, tc.input, nil, 0).StyledRunes
-			assert.Equal(t, len(cells), 1)
+			// Indented like man page text, so that a bold line isn't a heading
+			cells := StyledRunesFromString(Styling{ManPage: true}, "       "+tc.input, nil, 0).StyledRunes
+			assert.Equal(t, len(cells), 8)
 			expected := tc.expected.WithHyperlink(&url)
-			assert.Assert(t, cells[0].Style.Equal(expected), "%v", cells[0].Style)
+			assert.Assert(t, cells[7].Style.Equal(expected), "%v", cells[7].Style)
 		})
 	}
 }
@@ -705,12 +705,7 @@ func TestManPageHeadings(t *testing.T) {
 		manPageHeading += string(char) + "\b" + string(char)
 	}
 
-	notAllCaps := ""
-	for _, char := range "Johan Hello" {
-		notAllCaps += string(char) + "\b" + string(char)
-	}
-
-	// A line with only man page bold caps should be considered a heading
+	// A line with only man page bold should be considered a heading
 	for _, token := range StyledRunesFromString(Styling{}, manPageHeading, nil, 0).StyledRunes {
 		assert.Equal(t, token.Style, ManPageHeading)
 	}
@@ -720,14 +715,9 @@ func TestManPageHeadings(t *testing.T) {
 	oddStrikes := "N\bN\bNA\bA\bA"
 	assert.Assert(t, manPageHeadingFromString(oddStrikes) == nil)
 
-	// A line with only non-man-page bold caps should not be considered a heading
+	// A line with only non-man-page bold should not be considered a heading
 	wrongKindOfBold := "\x1b[1mJOHAN HELLO"
 	for _, token := range StyledRunesFromString(Styling{}, wrongKindOfBold, nil, 0).StyledRunes {
-		assert.Equal(t, token.Style, twin.StyleDefault.WithAttr(twin.AttrBold))
-	}
-
-	// A line with not all caps should not be considered a heading
-	for _, token := range StyledRunesFromString(Styling{}, notAllCaps, nil, 0).StyledRunes {
 		assert.Equal(t, token.Style, twin.StyleDefault.WithAttr(twin.AttrBold))
 	}
 }
