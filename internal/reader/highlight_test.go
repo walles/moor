@@ -191,3 +191,41 @@ func TestIsJsonOrJsonl(t *testing.T) {
 
 	assert.Assert(t, isJsonOrJsonl(string(jsonlBytes)))
 }
+
+// How long does it take to highlight files in different languages?
+//
+// Run with: go test -run='^$' -bench=^BenchmarkHighlight$ ./internal/reader
+func BenchmarkHighlight(b *testing.B) {
+	inputs := []struct {
+		language string
+		path     string
+	}{
+		{"go", "../../sample-files/highlight-benchmark.go.txt"},
+		{"markdown", "../../README.md"},
+		{"bash", "../../test.sh"},
+		{"yaml", "../../.github/workflows/linux-ci.yml"},
+		{"c", "../../sample-files/sysctl.h"},
+		{"json", "../../sample-files/json.json"},
+		{"xml", "../../sample-files/xml.xml"},
+		{"diff", "../../sample-files/large-git-log-patch-no-color.txt"},
+	}
+
+	for _, input := range inputs {
+		contents, err := os.ReadFile(input.path)
+		assert.NilError(b, err)
+
+		// Highlighting stops at MAX_HIGHLIGHT_SIZE anyway
+		text := string(contents[:min(int64(len(contents)), MAX_HIGHLIGHT_SIZE)])
+
+		lexer := lexers.Get(input.language)
+		assert.Assert(b, lexer != nil, input.language)
+
+		b.Run(input.language, func(b *testing.B) {
+			b.SetBytes(int64(len(text)))
+			for b.Loop() {
+				_, err := Highlight(text, *styles.Get("native"), formatters.TTY16m, lexer)
+				assert.NilError(b, err)
+			}
+		})
+	}
+}
