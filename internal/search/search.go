@@ -47,6 +47,9 @@ func (search *Search) For(s string) *Search {
 	if search.inverse {
 		// Like in less: https://github.com/walles/moor/issues/467
 		s = s[1:]
+	} else if strings.HasPrefix(s, `\!`) {
+		// A literal leading "!", whether or not the rest is a valid regexp
+		s = s[1:]
 	}
 
 	search.findMe = s
