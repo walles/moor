@@ -10,7 +10,14 @@ import (
 )
 
 type Search struct {
+	// The search string as the user typed it, including any leading "!"
+	asTyped string
+
+	// The pattern to look for, without any leading "!"
 	findMe string
+
+	// If true, lines *not* matching findMe are hits
+	inverse bool
 
 	// If this is false it means the input has to be interpreted as a regexp.
 	isSubstringSearch bool
@@ -21,11 +28,11 @@ type Search struct {
 }
 
 func (search Search) Equals(other Search) bool {
-	return search.findMe == other.findMe
+	return search.asTyped == other.asTyped
 }
 
 func (search Search) String() string {
-	return search.findMe
+	return search.asTyped
 }
 
 func For(s string) Search {
@@ -35,6 +42,13 @@ func For(s string) Search {
 }
 
 func (search *Search) For(s string) *Search {
+	search.asTyped = s
+	search.inverse = strings.HasPrefix(s, "!")
+	if search.inverse {
+		// Like in less: https://github.com/walles/moor/issues/467
+		s = s[1:]
+	}
+
 	search.findMe = s
 	if s == "" {
 		// No search
@@ -72,7 +86,9 @@ func (search *Search) For(s string) *Search {
 }
 
 func (search *Search) Clear() {
+	search.asTyped = ""
 	search.findMe = ""
+	search.inverse = false
 	search.pattern = nil
 }
 
@@ -84,11 +100,17 @@ func (search Search) Inactive() bool {
 	return search.findMe == ""
 }
 
+// Matches says whether this line is a search hit. For inverse searches, that
+// means the line does not contain the pattern.
 func (search Search) Matches(line string) bool {
-	if search.findMe == "" {
+	if search.Inactive() {
 		return false
 	}
 
+	return search.contains(line) != search.inverse
+}
+
+func (search Search) contains(line string) bool {
 	if search.isSubstringSearch && search.hasUppercase {
 		// Case sensitive substring search
 		return strings.Contains(line, search.findMe)
@@ -111,16 +133,33 @@ func (search Search) Matches(line string) bool {
 }
 
 // GetMatchRanges locates matches in a string. The returned indices are rune
-// indices into String.
+// indices into String. For inverse searches, a line that is a hit is one match
+// covering the whole line.
 //
 // maxRuneCount: matches covering only runes beyond this index may be left out.
 // 0 means no limit. For BenchmarkRenderHugeLine() performance.
 //
-// Regexp searches ignore maxRuneCount, so they always cost the full length of
-// String.
+// Regexp and inverse searches still check all of String, so they always cost
+// its full length.
 func (search Search) GetMatchRanges(String string, maxRuneCount int) *MatchRanges {
 	if search.Inactive() {
 		return nil
+	}
+
+	if search.inverse {
+		if search.contains(String) {
+			return &MatchRanges{}
+		}
+
+		// The whole line is a hit
+		if maxRuneCount > 0 {
+			String = runePrefix(String, maxRuneCount)
+		}
+		runeCount := utf8.RuneCountInString(String)
+		if runeCount == 0 {
+			return &MatchRanges{}
+		}
+		return &MatchRanges{Matches: [][2]int{{0, runeCount}}}
 	}
 
 	regexpSearch := !search.isSubstringSearch
