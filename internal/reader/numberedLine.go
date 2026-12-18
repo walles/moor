@@ -20,7 +20,7 @@ func (nl *NumberedLine) Plain() string {
 
 // maxCellsCount: at most this many cells will be included in the result. If 0,
 // there is no limit. For BenchmarkRenderHugeLine() performance.
-func (nl *NumberedLine) HighlightedTokens(styling textstyles.Styling, searchHitStyle twin.Style, search search.Search, maxCellsCount int) textstyles.StyledRunesWithTrailer {
+func (nl *NumberedLine) HighlightedTokens(styling textstyles.Styling, searchHitStyle *twin.Style, search search.Search, maxCellsCount int) textstyles.StyledRunesWithTrailer {
 	return nl.Line.HighlightedTokens(styling, searchHitStyle, search, nl.Index, maxCellsCount)
 }
 

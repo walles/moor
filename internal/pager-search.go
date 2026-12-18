@@ -258,6 +258,18 @@ func (p *Pager) scrollToPreviousSearchHit() {
 // it may be off-screen to the right. If that happens, the user can scroll right
 // manually to see the rest of the hit.
 func (p *Pager) searchHitIsVisible() bool {
+	if p.search.IsInverse() {
+		// Inverse hits are whole lines, and empty lines have no cells to mark
+		// them with
+		for _, row := range p.renderLines().lines {
+			if row.containsSearchHit {
+				return true
+			}
+		}
+
+		return false
+	}
+
 	for _, row := range p.renderLines().lines {
 		for _, cell := range row.cells {
 			if cell.StartsSearchHit {
