@@ -241,12 +241,28 @@ func (p *Pager) renderLine(line reader.NumberedLine, numberPrefixLength int, hig
 		ManPage:   !p.isShowingHelp && p.haveLoadedManPage(),
 	}
 
+	searchHitStyle := &theme.searchHit
+	if p.search.IsInverse() {
+		// Inverse hits are whole lines, so show them with the hit line
+		// background only. The hit style is for when there is no such
+		// background to show them with.
+		noLineBackground := highlightSearchHitLines && theme.searchHitLineBackground == nil
+		if !noLineBackground {
+			searchHitStyle = nil
+		}
+	}
+
 	var wrapped []textstyles.StyledRunesWithTrailer
 	var highlighted textstyles.StyledRunesWithTrailer
 	if p.WrapLongLines {
-		highlighted = line.HighlightedTokens(styling, theme.searchHit, p.search, 0)
+		highlighted = line.HighlightedTokens(styling, searchHitStyle, p.search, 0)
 
 		wrapped = wrapLine(width-numberPrefixLength, highlighted.StyledRunes)
+		if len(wrapped) == 1 {
+			// wrapLine() finds hits through their cells, but an empty line
+			// can be a hit without having any
+			wrapped[0].ContainsSearchHit = highlighted.ContainsSearchHit
+		}
 	} else {
 		// Request only screen width tokens plus whatever is needed on the left
 		// due to horizontal scrolling. Also, get one extra to the right so we
@@ -255,7 +271,7 @@ func (p *Pager) renderLine(line reader.NumberedLine, numberPrefixLength int, hig
 		//
 		// This is a huge performance gain when dealing with files with
 		// extremeny long lines: https://github.com/walles/moor/issues/358
-		highlighted = line.HighlightedTokens(styling, theme.searchHit, p.search, width+p.leftColumnZeroBased+1+p.SideScrollAmount)
+		highlighted = line.HighlightedTokens(styling, searchHitStyle, p.search, width+p.leftColumnZeroBased+1+p.SideScrollAmount)
 
 		// All on one line
 		wrapped = []textstyles.StyledRunesWithTrailer{{

@@ -25,14 +25,14 @@ func (line *Line) rawString() string {
 	return unsafe.String(unsafe.SliceData(line.raw), len(line.raw))
 }
 
-// Returns a representation of the string split into styled tokens. Any regexp
-// matches are highlighted. A nil regexp means no highlighting.
+// Returns a representation of the string split into styled tokens. Any search
+// hits are marked, and highlighted with searchHitStyle unless that is nil.
 //
 // maxCellsCount: at most this many cells will be included in the result. If 0,
 // there is no limit. For BenchmarkRenderHugeLine() performance.
 func (line *Line) HighlightedTokens(
 	styling textstyles.Styling,
-	searchHitStyle twin.Style,
+	searchHitStyle *twin.Style,
 	activeSearch search.Search,
 	lineIndex linemetadata.Index,
 	maxCellsCount int,
@@ -59,9 +59,9 @@ func (line *Line) HighlightedTokens(
 	for _, token := range fromString.StyledRunes {
 		style := token.Style
 		searchHit := matchRanges.InRange(len(returnRunes))
-		if searchHit {
+		if searchHit && searchHitStyle != nil {
 			// Highlight the search hit
-			style = searchHitStyle
+			style = *searchHitStyle
 		}
 
 		returnRunes = append(returnRunes, textstyles.CellWithMetadata{

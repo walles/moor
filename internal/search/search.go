@@ -96,6 +96,11 @@ func (search Search) Active() bool {
 	return search.findMe != ""
 }
 
+// IsInverse says whether hits are lines *not* matching the pattern
+func (search Search) IsInverse() bool {
+	return search.inverse
+}
+
 func (search Search) Inactive() bool {
 	return search.findMe == ""
 }
