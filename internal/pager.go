@@ -280,6 +280,7 @@ Searching
 * Find previous by typing SHIFT-N or 'p' (for "previous")
 * Search is case sensitive if it contains any UPPER CASE CHARACTERS
 * Search is interpreted as a regexp if it is a valid one
+* Start with ! to find lines NOT matching, or with \! to search for a leading !
 
 Reporting bugs
 --------------
