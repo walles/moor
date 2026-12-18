@@ -134,7 +134,11 @@ func (p *Pager) renderLines() renderedScreen {
 		}
 	}
 
-	if hasSearchHitLines && !hasNonSearchHitLines {
+	// Inverse hits are shown by their line backgrounds only, so they need
+	// those. Unless we're filtering for the search, then every line is a hit.
+	inverseHitsNeedLines := p.search.IsInverse() && !p.filter.Equals(p.search)
+
+	if hasSearchHitLines && !hasNonSearchHitLines && !inverseHitsNeedLines {
 		// All lines have search hits, don't highlight any lines
 		// Ref: https://github.com/walles/moor/issues/335
 		rendered = p.internalRenderLines(false)
