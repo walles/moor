@@ -42,6 +42,21 @@ func TestEscapedLeadingBang(t *testing.T) {
 	assert.Assert(t, !For(`\!foo`).Matches("a foo b"))
 }
 
+func TestEscapedLeadingBangWithoutRegexp(t *testing.T) {
+	// "\!" works even if the rest is not a valid regexp
+	assert.Assert(t, For(`\![`).Matches("a ![ b"))
+	assert.Assert(t, For(`\!foo(`).Matches("a !foo( b"))
+	assert.Assert(t, !For(`\!foo(`).Matches("a foo( b"))
+}
+
+func TestEscapedLoneBang(t *testing.T) {
+	bang := For(`\!`)
+	assert.Assert(t, bang.Active())
+	assert.Assert(t, bang.Matches("a ! b"))
+	assert.Assert(t, !bang.Matches("ab"))
+	assert.Equal(t, bang.String(), `\!`)
+}
+
 func TestLoneBangIsInactive(t *testing.T) {
 	// A lone "!" is an inverse search still waiting for its pattern
 	lone := For("!")
