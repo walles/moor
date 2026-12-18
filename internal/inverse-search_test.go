@@ -12,8 +12,9 @@ import (
 
 // Tests for inverse search: https://github.com/walles/moor/issues/467
 
-// Render an inverse search for "xxx" to a 10x3 screen
-func renderInverseSearch(t *testing.T, input string, wrap bool) renderedScreen {
+// Render an inverse search for "xxx" to a 10x3 screen. An empty filter means
+// no filtering.
+func renderInverseSearch(t *testing.T, input string, wrap bool, filter string) renderedScreen {
 	r := reader.NewFromTextForTesting("test", input)
 	pager := Pager{
 		screen:         twin.NewFakeScreen(10, 3),
@@ -26,6 +27,7 @@ func renderInverseSearch(t *testing.T, input string, wrap bool) renderedScreen {
 		Filter:        &pager.filter,
 	}
 	pager.search = search.For("!xxx")
+	pager.filter = search.For(filter)
 	pager.ShowStatusBar = false
 	pager.mode = PagerModeViewing{&pager}
 	pager.showLineNumbers = false
@@ -48,7 +50,7 @@ func TestInverseSearch_LineBackgroundOnly(t *testing.T) {
 	isolateStyles(t)
 	theme.searchHitLineBackground = &red
 
-	rendered := renderInverseSearch(t, "1xxx\n2miss\n3xxx", false)
+	rendered := renderInverseSearch(t, "1xxx\n2miss\n3xxx", false, "")
 
 	assert.Equal(t, len(rendered.lines), 3)
 	assertLineStyle(t, rendered.lines[1], twin.StyleDefault.WithBackground(red))
@@ -63,7 +65,7 @@ func TestInverseSearch_NoLineBackgroundFallback(t *testing.T) {
 	isolateStyles(t)
 	theme.searchHitLineBackground = nil
 
-	rendered := renderInverseSearch(t, "1xxx\n2miss\n3xxx", false)
+	rendered := renderInverseSearch(t, "1xxx\n2miss\n3xxx", false, "")
 
 	assert.Equal(t, len(rendered.lines), 3)
 	assertLineStyle(t, rendered.lines[0], twin.StyleDefault)
@@ -74,16 +76,28 @@ func TestInverseSearch_NoLineBackgroundFallback(t *testing.T) {
 	assertLineStyle(t, rendered.lines[2], twin.StyleDefault)
 }
 
-// With only hits on screen, nothing is highlighted, just like for normal
-// searches: https://github.com/walles/moor/issues/335
-//
-// This is what inverse filtering always looks like.
-func TestInverseSearch_AllLinesHitsNoHighlight(t *testing.T) {
+// With only hits on screen, they are all highlighted. Normal searches don't
+// highlight lines then, because their hits are highlighted anyway:
+// https://github.com/walles/moor/issues/335
+func TestInverseSearch_AllLinesHitsHighlighted(t *testing.T) {
+	isolateStyles(t)
+	theme.searchHitLineBackground = &red
+
+	rendered := renderInverseSearch(t, "1miss\n2miss", false, "")
+
+	assert.Equal(t, len(rendered.lines), 2)
+	assertLineStyle(t, rendered.lines[0], twin.StyleDefault.WithBackground(red))
+	assertLineStyle(t, rendered.lines[1], twin.StyleDefault.WithBackground(red))
+}
+
+// When filtering for the search, every line is a hit, so highlighting them
+// shows nothing
+func TestInverseSearch_FilteringForSearchNoHighlight(t *testing.T) {
 	for _, lineBackground := range []*twin.Color{&red, nil} {
 		isolateStyles(t)
 		theme.searchHitLineBackground = lineBackground
 
-		rendered := renderInverseSearch(t, "1miss\n2miss", false)
+		rendered := renderInverseSearch(t, "1miss\n2miss", false, "!xxx")
 
 		assert.Equal(t, len(rendered.lines), 2)
 		assertLineStyle(t, rendered.lines[0], twin.StyleDefault)
@@ -91,12 +105,24 @@ func TestInverseSearch_AllLinesHitsNoHighlight(t *testing.T) {
 	}
 }
 
+// Searching a filtered view for something else still highlights hits
+func TestInverseSearch_FilteringForSomethingElseHighlighted(t *testing.T) {
+	isolateStyles(t)
+	theme.searchHitLineBackground = &red
+
+	rendered := renderInverseSearch(t, "1miss\n2miss", false, "!yyy")
+
+	assert.Equal(t, len(rendered.lines), 2)
+	assertLineStyle(t, rendered.lines[0], twin.StyleDefault.WithBackground(red))
+	assertLineStyle(t, rendered.lines[1], twin.StyleDefault.WithBackground(red))
+}
+
 // All parts of a wrapped inverse hit get the hit line background
 func TestInverseSearch_Wrapped(t *testing.T) {
 	isolateStyles(t)
 	theme.searchHitLineBackground = &red
 
-	rendered := renderInverseSearch(t, "1xxx\n2miss miss miss", true)
+	rendered := renderInverseSearch(t, "1xxx\n2miss miss miss", true, "")
 
 	assert.Equal(t, len(rendered.lines), 3)
 	assertLineStyle(t, rendered.lines[0], twin.StyleDefault)
@@ -111,7 +137,7 @@ func TestInverseSearch_EmptyLineHighlighted(t *testing.T) {
 			isolateStyles(t)
 			theme.searchHitLineBackground = &red
 
-			rendered := renderInverseSearch(t, "1xxx\n\n3xxx", wrap)
+			rendered := renderInverseSearch(t, "1xxx\n\n3xxx", wrap, "")
 
 			assert.Equal(t, len(rendered.lines), 3)
 			assertLineStyle(t, rendered.lines[1], twin.StyleDefault.WithBackground(red))
