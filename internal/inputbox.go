@@ -46,7 +46,8 @@ func (b *InputBox) draw(screen twin.Screen, keys_help string, prompt string) {
 	// Work with runes for cursor correctness
 	textRunes := []rune(b.text)
 
-	// A leading "!" inverts searches and filters, so show it inverted
+	// A leading "!" inverts searches and filters (see search.For()), so show
+	// it inverted
 	textStyle := func(i int) twin.Style {
 		if i == 0 && strings.HasPrefix(b.text, "!") {
 			return twin.StyleDefault.WithAttr(twin.AttrReverse)
