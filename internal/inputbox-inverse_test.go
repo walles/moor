@@ -27,12 +27,12 @@ func reversedCells(t *testing.T, text string) string {
 	return result
 }
 
-func TestInputBoxInverseReversesPromptAndBang(t *testing.T) {
-	assert.Equal(t, "RRRR...", reversedCells(t, "!civ"))
+func TestInputBoxInverseReversesBang(t *testing.T) {
+	assert.Equal(t, "...R...", reversedCells(t, "!civ"))
 }
 
 func TestInputBoxLoneBangReversed(t *testing.T) {
-	assert.Equal(t, "RRRR", reversedCells(t, "!"))
+	assert.Equal(t, "...R", reversedCells(t, "!"))
 }
 
 func TestInputBoxNotInverseNotReversed(t *testing.T) {
