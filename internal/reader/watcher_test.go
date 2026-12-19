@@ -255,7 +255,13 @@ func TestReadReplacedFile_SameStart(t *testing.T) {
 	err := os.WriteFile(replacement, []byte(replacementContents), 0600)
 	assert.NilError(t, err)
 	t.Cleanup(func() { _ = os.Remove(replacement) })
-	assert.NilError(t, os.Rename(replacement, file.Name()))
+
+	// The tailer briefly opens the file to check for changes, and on Windows,
+	// that makes renaming over it fail. Retry, like real programs replacing
+	// files have to on Windows.
+	waitForCondition(t, func() bool {
+		return os.Rename(replacement, file.Name()) == nil
+	}, "renaming over the file")
 
 	assertLines(t, waitForReload(t, testMe), longFirstLine, "new", "longer")
 }
