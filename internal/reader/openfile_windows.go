@@ -12,8 +12,11 @@ import (
 // openFile opens a file for reading, like os.Open(), without stopping others
 // from renaming or deleting it while it is open.
 //
-// os.Open() doesn't share delete access on Windows, so for example a program
-// atomically replacing a file moor is tailing could fail.
+// os.Open() doesn't share delete access on Windows, so for example rotating a
+// log that moor is tailing could fail.
+//
+// Replacing an open file by renaming another one over it still fails, unless
+// the rename uses POSIX semantics. Go's os.Rename() doesn't.
 //
 // Ref: https://github.com/golang/go/issues/32088
 func openFile(name string) (*os.File, error) {
