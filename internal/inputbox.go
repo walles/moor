@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"strings"
 	"unicode"
 
 	"github.com/walles/twin"
@@ -37,13 +38,27 @@ func (b *InputBox) draw(screen twin.Screen, keys_help string, prompt string) {
 	width, height := screen.Size()
 	pos := 0
 
+	// A leading "!" inverts searches and filters, so show that by inverting
+	// the prompt and the "!"
+	promptStyle := twin.StyleDefault
+	inverse := strings.HasPrefix(b.text, "!")
+	if inverse {
+		promptStyle = promptStyle.WithAttr(twin.AttrReverse)
+	}
+
 	// Draw the prompt first
 	for _, ch := range prompt {
-		pos += screen.SetCell(pos, height-1, twin.StyledRune{Rune: ch, Style: twin.StyleDefault})
+		pos += screen.SetCell(pos, height-1, twin.StyledRune{Rune: ch, Style: promptStyle})
 	}
 
 	// Work with runes for cursor correctness
 	textRunes := []rune(b.text)
+	textStyle := func(i int) twin.Style {
+		if inverse && i == 0 {
+			return promptStyle
+		}
+		return twin.StyleDefault
+	}
 	if b.cursorPos < 0 {
 		b.cursorPos = 0
 	}
@@ -56,14 +71,14 @@ func (b *InputBox) draw(screen twin.Screen, keys_help string, prompt string) {
 		if i == b.cursorPos {
 			break
 		}
-		pos += screen.SetCell(pos, height-1, twin.StyledRune{Rune: ch, Style: twin.StyleDefault})
+		pos += screen.SetCell(pos, height-1, twin.StyledRune{Rune: ch, Style: textStyle(i)})
 	}
 
 	screen.ShowCursor(pos, height-1)
 
 	// Draw right side (cursor position and after)
 	for i := b.cursorPos; i < len(textRunes); i++ {
-		pos += screen.SetCell(pos, height-1, twin.StyledRune{Rune: textRunes[i], Style: twin.StyleDefault})
+		pos += screen.SetCell(pos, height-1, twin.StyledRune{Rune: textRunes[i], Style: textStyle(i)})
 	}
 
 	afterTextPos := pos
