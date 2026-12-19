@@ -210,7 +210,7 @@ type InputLines struct {
 
 func TryOpen(filename string) error {
 	// Try opening the file
-	tryMe, err := os.Open(filename)
+	tryMe, err := openFile(filename)
 	if err != nil {
 		return err
 	}

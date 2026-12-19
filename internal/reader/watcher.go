@@ -151,7 +151,7 @@ func trailerChanged(fileName string, readSoFar *readsummary.Summary) bool {
 		return false
 	}
 
-	file, err := os.Open(fileName)
+	file, err := openFile(fileName)
 	if err != nil {
 		// Stat() succeeded just microseconds ago. If we can't open it now, the
 		// file was likely deleted, rotated, or permissions changed. Safest to
@@ -333,7 +333,7 @@ func isSeekableFile(fileName *string) bool {
 		return false
 	}
 
-	file, err := os.Open(*fileName)
+	file, err := openFile(*fileName)
 	if err != nil {
 		return false
 	}

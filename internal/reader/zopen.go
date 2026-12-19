@@ -86,7 +86,7 @@ func ZOpen(filename string) (io.ReadCloser, string, error) {
 // opened it, rather than the ID of whatever has the name when os.SameFile() is
 // first called.
 func zOpenWithStat(filename string) (io.ReadCloser, string, os.FileInfo, error) {
-	file, err := os.Open(filename)
+	file, err := openFile(filename)
 	if err != nil {
 		return nil, "", nil, err
 	}
