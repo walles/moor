@@ -38,24 +38,18 @@ func (b *InputBox) draw(screen twin.Screen, keys_help string, prompt string) {
 	width, height := screen.Size()
 	pos := 0
 
-	// A leading "!" inverts searches and filters, so show that by inverting
-	// the prompt and the "!"
-	promptStyle := twin.StyleDefault
-	inverse := strings.HasPrefix(b.text, "!")
-	if inverse {
-		promptStyle = promptStyle.WithAttr(twin.AttrReverse)
-	}
-
 	// Draw the prompt first
 	for _, ch := range prompt {
-		pos += screen.SetCell(pos, height-1, twin.StyledRune{Rune: ch, Style: promptStyle})
+		pos += screen.SetCell(pos, height-1, twin.StyledRune{Rune: ch, Style: twin.StyleDefault})
 	}
 
 	// Work with runes for cursor correctness
 	textRunes := []rune(b.text)
+
+	// A leading "!" inverts searches and filters, so show it inverted
 	textStyle := func(i int) twin.Style {
-		if inverse && i == 0 {
-			return promptStyle
+		if i == 0 && strings.HasPrefix(b.text, "!") {
+			return twin.StyleDefault.WithAttr(twin.AttrReverse)
 		}
 		return twin.StyleDefault
 	}
